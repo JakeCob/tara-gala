@@ -119,3 +119,11 @@ test("KF7 the note: set for one trip, read for that trip only, cleared once; the
   assert.match(view, /console\.info\("\[tg-trip\] chat open from=home-page"\);\s*chatAskDone\(\);/);
   assert.doesNotMatch(view, /chat=1/);
 });
+
+test("KF8 a plan with no checklist (a ready-made one) has no chat: no Ask Kaloy, no chat opened from the home page", () => {
+  const view = read("src/components/TripView.tsx");
+  // the plan on screen, not the map's theGuide: that goes while a first copy loads, and the chat stays open then (T61-P23)
+  assert.match(view, /const chatTools: ChatTools \| null = [^\n]*&& !!shown\?\.guide \? \{/, "the chat needs the plan's checklist, as Edit the plan does");
+  assert.match(view, /const fab = fabReady && !!chatTools;/, "so the button goes too");
+  assert.match(view, /\{chatting && chatTools && \(/, "and a chat asked for from the home page doesn't open");
+});
