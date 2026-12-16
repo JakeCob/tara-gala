@@ -452,7 +452,7 @@ export default function TripView({ slug }: { slug: string }) {
   const barStatus = !online
     ? typeof planSaid === "string" && planSaid.startsWith("Editing needs signal") ? planSaid : "Editing needs signal. Your last change was saved."
     : stale ? "Saved, but the map hasn't caught up. Check your signal, then tap Reload the plan." : (!synced && !planWriting && shown) || waiting ? "Updating the map..." : planSaid;
-  const chatTools: ChatTools | null = flags.planEditing && flags.chatbotLive && chatHere(city, flags.chatAllCities) ? {
+  const chatTools: ChatTools | null = flags.planEditing && flags.chatbotLive && chatHere(city, flags.chatAllCities) && !!shown?.guide ? {
     slug,
     send: async (log, text, focus) => {
       const s = shownRef.current;
@@ -468,6 +468,7 @@ export default function TripView({ slug }: { slug: string }) {
     took: (n) => setLinkAsk((a) => (a?.n === n ? null : a)),
   } : null;
   // TG-75: the floating Ask Kaloy (owner, 2026-11-24): any time this plan has a chat, not only in Edit the plan
+  // Only a plan with a checklist has a chat: a ready-made plan has none, and its chat got 422 no_guide (test, 2026-12-16)
   const fab = fabReady && !!chatTools;
   const editor: PlanEditor | undefined = flags.planEditing && theGuide ? {
     editing,

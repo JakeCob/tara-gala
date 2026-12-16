@@ -211,7 +211,7 @@ test("T67-W9 TripView: spots filtered by the plan's city at render, chat hidden 
   const want = v.slice(v.indexOf("const wantSpots = useCallback("), v.indexOf("}, []);", v.indexOf("const wantSpots = useCallback(")));
   assert.match(want, /if \(list\) setRawSpots\(list\);/, "the raw list is kept as it came");
   assert.doesNotMatch(want, /\.filter\(/, "never filtered in the setter (M-W1)");
-  assert.match(v, /const chatTools: ChatTools \| null = flags\.planEditing && flags\.chatbotLive && chatHere\(city, flags\.chatAllCities\) \? \{/, "the chat stays Baguio's unless chatAllCities (M-W2)");
+  assert.match(v, /const chatTools: ChatTools \| null = flags\.planEditing && flags\.chatbotLive && chatHere\(city, flags\.chatAllCities\) && !!shown\?\.guide \? \{/, "the chat stays Baguio's unless chatAllCities (M-W2)");
   const ed = v.slice(v.indexOf("const editor: PlanEditor | undefined ="), v.indexOf("chat: chatTools,"));
   assert.match(ed, /\n    city,\n/, "the editor carries the city");
   assert.match(v, /<LevelMap\n\s+guide=\{theGuide\}\n\s+city=\{city\}/, "the map gets it");
