@@ -91,14 +91,11 @@ test("KF6 the home page: Ask Kaloy opens the last trip this phone opened, with t
   assert.match(read("src/app/page.tsx"), /<HomeKaloy \/>/);
   const raw = (list: object[]) => JSON.stringify(list);
   const a = "a".repeat(32), b = "b".repeat(32);
-  const last = (r: string | null) => {
-    const { parseKnownTrips } = trip;
-    return parseKnownTrips(r)[0]?.slug ?? null;
-  };
+  const last = trip.homeChatSlug;
   assert.equal(last(null), null);
   assert.equal(last("[]"), null);
   assert.equal(last(raw([{ slug: a, name: "Sagada", start_date: "2026-11-25" }, { slug: b, name: "Baguio", start_date: "2026-11-06" }])), a);
-  assert.match(home, /parseKnownTrips\(raw\)\[0\]\?\.slug \?\? null/);
+  assert.match(home, /homeChatSlug\(raw\)/);
   const readme = readFileSync(new URL("README.md", ROOT), "utf8");
   assert.ok(readme.split("\n").some((l) => l.includes("`NEXT_PUBLIC_KALOY_FAB_HOME`") && l.includes("`false`")));
   assert.match(read(".env.example"), /^NEXT_PUBLIC_KALOY_FAB_HOME=false$/m);
@@ -126,4 +123,27 @@ test("KF8 a plan with no checklist (a ready-made one) has no chat: no Ask Kaloy,
   assert.match(view, /const chatTools: ChatTools \| null = [^\n]*&& !!shown\?\.guide \? \{/, "the chat needs the plan's checklist, as Edit the plan does");
   assert.match(view, /const fab = fabReady && !!chatTools;/, "so the button goes too");
   assert.match(view, /\{chatting && chatTools && \(/, "and a chat asked for from the home page doesn't open");
+});
+
+test("KF9 the home page skips a last trip whose plan has no checklist; the trip page notes it, and a reload keeps it", () => {
+  const box = new Map<string, string>();
+  const store = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v) };
+  const raw = () => store.getItem("tg-trips");
+  const a = "a".repeat(32), b = "b".repeat(32);
+  trip.rememberTrip({ slug: b, name: "Baguio", start_date: "2026-11-06" }, store);
+  trip.rememberTrip({ slug: a, name: "Chill", start_date: "2026-12-20" }, store);
+  assert.equal(trip.homeChatSlug(raw()), a, "not noted yet: today's button");
+  assert.equal(trip.noteChecklist(a, false, store), true);
+  assert.equal(trip.homeChatSlug(raw()), null, "a ready-made plan: no button");
+  assert.equal(trip.noteChecklist(a, false, store), false, "no write when nothing changed");
+  assert.deepEqual(trip.knownTrips(store).map((t) => t.slug), [a, b], "noting keeps the order");
+  trip.rememberTrip({ slug: a, name: "Chill", start_date: "2026-12-20", wallet_slug: null }, store);
+  assert.equal(trip.knownTrips(store)[0].checklist, false, "the next load of the trip keeps the note");
+  assert.equal(trip.noteChecklist(a, true, store), true);
+  assert.equal(trip.homeChatSlug(raw()), a, "the plan got a checklist: the button is back");
+  assert.equal(trip.noteChecklist("c".repeat(32), true, store), false, "a trip this phone doesn't know: nothing");
+  assert.equal(trip.homeChatSlug(JSON.stringify([{ slug: a, name: "x", start_date: "2026-12-20", checklist: "no" }])), null, "a bad note drops the entry");
+  const view = read("src/components/TripView.tsx");
+  assert.match(view, /const has = !planSlug \? false : shown\?\.slug === planSlug \? !!shown\.guide : null;/, "no plan, or this trip's plan on screen");
+  assert.match(view, /noteChecklist\(slug, has\)\) console\.info\("\[tg-trip\] checklist noted has=%s"/);
 });

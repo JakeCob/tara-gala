@@ -13,7 +13,7 @@ import { type Done, type PlanVersion, type Said, barSaid, copyLine, justChanged,
 import { type Shown, acceptPlan, acceptSaved, afterPlanSaved, baseOf, canEdit, inStep, keepNewerPlan, shownFrom } from "@/lib/planState";
 import {
   type Answer, type Hotel, chatAskDone, chatAskedFor, type PlanBase, type PlanSaved, type Trip, type TripLoad, type TripResult, afterGet, afterSaved, answerFrom, datesLine, fetchFile, forgetTrip,
-  hotelMapsUrl, hotelTime, mapSlot, planFailureMessage, planOutcome, rememberTrip, savedTrip, slugFromLink, toInput, toWallTime, tripApi, tripFailureMessage, tripProblem,
+  hotelMapsUrl, hotelTime, mapSlot, noteChecklist, planFailureMessage, planOutcome, rememberTrip, savedTrip, slugFromLink, toInput, toWallTime, tripApi, tripFailureMessage, tripProblem,
 } from "@/lib/trip";
 import { KaloyBeside } from "./Kaloy";
 import LevelMap from "./LevelMap";
@@ -303,6 +303,14 @@ export default function TripView({ slug }: { slug: string }) {
     console.info("[tg-trip] chat open from=home-page");
     chatAskDone();
   }, [slug]);
+  // TG-75: note on this phone whether the trip's plan has a checklist, so the home page's Ask Kaloy skips a trip whose
+  // chat can't open (a ready-made plan, or no plan yet). Only once the plan on screen is this trip's (test, 2026-12-17)
+  const loaded = load.state === "ready";
+  useEffect(() => {
+    if (!loaded) return;
+    const has = !planSlug ? false : shown?.slug === planSlug ? !!shown.guide : null;
+    if (has !== null && noteChecklist(slug, has)) console.info("[tg-trip] checklist noted has=%s", has ? "yes" : "no");
+  }, [slug, loaded, planSlug, shown]);
 
   if (load.state === "loading") return <p className="text-sm text-muted">Opening the trip...</p>;
   if (load.state === "error") {
