@@ -18,6 +18,8 @@ import {
 import { fitAvatar } from "@/lib/shrink";
 import { type Trip, type TripFile, type TripResult, tripApi, tripFailureMessage } from "@/lib/trip";
 import { walletApi } from "@/lib/wallet";
+import { flags } from "@/lib/flags";
+import { Sheet } from "./Sheet";
 
 type Open = "here" | "edit" | null;
 type Failed = { row: string; text: string }; // row: a person's id, or the form or button it belongs to
@@ -86,8 +88,12 @@ export default function TripPeople({ trip, plan, busy, apply, fold }: {
   }, [walletSlug]);
 
   const open = chosen === undefined ? (openFace(manilaToday(), trip) === "here" ? "here" : null) : chosen;
-  const face = list.length === 0 ? "empty" : (open ?? "coming");
-  const wide = face === "here" || face === "edit";
+  // Trip tabs (owner 2026-12-17): Edit the list opens in a sheet, over the list as it stands, even with no names yet
+  const tabs = flags.tripTabs;
+  const face = list.length === 0 && !(tabs && chosen === "edit") ? "empty" : (open ?? "coming");
+  const sheet = tabs && face === "edit";
+  const shown = sheet ? (list.length === 0 ? "empty" : "coming") : face;
+  const wide = shown === "here" || shown === "edit";
   const copyCount = walletNames?.wallet === walletSlug ? (walletNames?.count ?? 0) : 0;
   const off = saving || busy || undefined;
   const fileOf = (id: string) => trip.files.find((f) => f.kind === "avatar" && f.attendee_id === id);
@@ -193,10 +199,11 @@ export default function TripPeople({ trip, plan, busy, apply, fold }: {
     </PixelButton>
   );
 
-  return (
-    <PixelBox as="section" aria-labelledby="people-title" className={cx("flex min-w-0 flex-col gap-3 p-4", wide && "md:col-span-2")}>
-      <SectionTitle id="people-title">{face === "here" ? "Who's here" : "Who's coming"}</SectionTitle>
-      <p role="status" className="sr-only">{said}</p>
+  /** The section's body for one face; inSheet: the Edit the list sheet's copy, with no title of its own */
+  const body = (face: "empty" | "coming" | "here" | "edit", inSheet: boolean) => (
+    <>
+      {!inSheet && <SectionTitle id="people-title">{face === "here" ? "Who's here" : "Who's coming"}</SectionTitle>}
+      {!inSheet && <p role="status" className="sr-only">{said}</p>}
       {face === "empty" && <p className="text-sm text-muted">No names yet. Add the people you&apos;re asking, or send the invite and they can add themselves.</p>}
 
       {face === "coming" && (
@@ -290,7 +297,7 @@ export default function TripPeople({ trip, plan, busy, apply, fold }: {
         </>
       )}
 
-      {(face === "empty" || face === "edit") && (
+      {(face === "edit" || (face === "empty" && !tabs)) && (
         <>
           <input ref={picker} type="file" accept={ACCEPT} hidden onChange={onPick} />
           <form onSubmit={onAdd} noValidate className="flex flex-col gap-3">
@@ -315,7 +322,7 @@ export default function TripPeople({ trip, plan, busy, apply, fold }: {
         </>
       )}
 
-      {face !== "empty" && (
+      {face !== "empty" && !inSheet && (
         <div className="flex flex-wrap gap-2">
           {face === "coming" && inviteButton}
           {face !== "edit" && (
@@ -323,13 +330,18 @@ export default function TripPeople({ trip, plan, busy, apply, fold }: {
               {face === "here" ? "Who's coming" : "Who's here"}
             </PixelButton>
           )}
-          <PixelButton variant="secondary" aria-expanded={face === "edit"} onClick={() => setChosen(face === "edit" ? undefined : "edit")}>
+          <PixelButton variant="secondary" aria-expanded={face === "edit" || sheet} onClick={() => setChosen(face === "edit" ? undefined : "edit")}>
             {face === "edit" ? "Close" : "Edit the list"}
           </PixelButton>
         </div>
       )}
 
-      {face === "empty" && <div className="flex flex-wrap gap-2">{inviteButton}</div>}
+      {face === "empty" && (
+        <div className="flex flex-wrap gap-2">
+          {tabs && <PixelButton variant="secondary" onClick={() => setChosen("edit")}>Add names</PixelButton>}
+          {inviteButton}
+        </div>
+      )}
       {(face === "empty" || face === "coming") && (
         <>
           {problem("invite")}
@@ -355,6 +367,19 @@ export default function TripPeople({ trip, plan, busy, apply, fold }: {
       )}
 
       {face === "edit" && <p className={PX.meta}>Anyone with the trip&apos;s link can change this list.</p>}
-    </PixelBox>
+    </>
+  );
+
+  return (
+    <>
+      <PixelBox as="section" aria-labelledby="people-title" className={cx("flex min-w-0 flex-col gap-3 p-4", wide && "md:col-span-2")}>
+        {body(shown, false)}
+      </PixelBox>
+      {sheet && (
+        <Sheet name="people" label="Edit the list" onClose={() => setChosen(undefined)}>
+          {body("edit", true)}
+        </Sheet>
+      )}
+    </>
   );
 }

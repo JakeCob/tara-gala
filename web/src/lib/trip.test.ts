@@ -481,7 +481,7 @@ test("TG57-7 TripView: saved copies go through the age rule, the guide retries w
   assert.match(guide, /if \(live\) setPlanMiss\(planSlug\);/);
   assert.match(guide, /\[planSlug, planSeq, retry\]/, "a failed fetch tries again with the next poll, and another phone's version fetches the plan again");
   assert.match(src, /mapSlot\(trip\.itinerary_slug, shown \? \{ plan: shown\.slug, guide: shown\.guide \} : planMiss \? \{ plan: planMiss, guide: null \} : null\)/);
-  assert.match(src, /\{slot === "frame" && \(\s+<section data-map-loading/, "the frame is drawn");
+  assert.match(src, /slot === "frame" && \(\s+<section data-map-loading/, "the frame is drawn");
   assert.doesNotMatch(read("src/components/LevelMap.tsx"), /data-map-loading/);
   assert.doesNotMatch(src.slice(src.indexOf("data-map-loading") - 200, src.indexOf("data-map-loading") + 400), /progress-title/, "#progress-title still means the real map");
 });

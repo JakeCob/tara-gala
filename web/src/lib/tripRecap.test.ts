@@ -180,9 +180,10 @@ test("T64-W8e the box's logs: recap-on, recap-off and recap-set <part>, never a 
 test("T64-W8f the trip page mounts the box behind the flag, once, before Delete this trip", () => {
   const src = tripView();
   assert.match(src, /import TripRecap from "\.\/TripRecap";/);
-  assert.equal(src.match(/<TripRecap\b/g)?.length, 1);
-  assert.match(src, /\{flags\.recapLinks && <TripRecap\b/);
-  assert.ok(src.indexOf("<TripRecap") < src.indexOf("<DeleteTrip"), "Delete this trip stays last");
+  // Trip tabs (2026-12-17): once in the long page and once on the Trip tab, each right before Delete this trip
+  assert.equal(src.match(/<TripRecap\b/g)?.length, 2);
+  assert.match(src, /\{flags\.recapLinks && <TripRecap\b[^\n]*\n\s+\{deleteTrip\}/, "Delete this trip stays last");
+  assert.match(src, /<\/RecapCard>\}\n\s+\{deleteTrip\}/, "on the Trip tab too, in its card's sheet");
 });
 
 // ---------------------------------------------------------------- the flag (W9)
