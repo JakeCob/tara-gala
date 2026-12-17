@@ -35,7 +35,7 @@ test("TG68-T1 inside the map: entry, header, Trip menu, its open panel, the day'
     ["bus warning", at("{busNotice(warned.length)}")],
     ["Days", at('<nav aria-label="Days"')],
     ["the map", at("<section ref={screen}")],
-    ["Add a stop", at("Add a stop to World {day.day}")],
+    ["Add a stop", at("Add a stop to Day {day.day}")],
   ] as const;
   for (let i = 1; i < order.length; i++) assert.ok(order[i - 1][1] < order[i][1], `${order[i - 1][0]} before ${order[i][0]}`);
 });

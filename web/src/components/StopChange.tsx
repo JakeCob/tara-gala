@@ -195,7 +195,7 @@ export default function StopChange({ editor, guide, marks, files, level, world, 
 
   const busTable = row?.bus === "outbound" ? "getting_there" : row?.bus === "return" ? "getting_home" : null;
   const bus: BusAt | null = busTable ? { table: busTable, index: Math.max(0, guide[busTable].buses.findIndex((b) => b.booked)) } : null;
-  const where = level ? `Level ${level.label}` : `World ${world}`;
+  const where = level ? `Level ${level.label}` : `Day ${world}`;
   const heading = ((): string => {
     switch (step.k) {
       case "menu":
@@ -209,7 +209,7 @@ export default function StopChange({ editor, guide, marks, files, level, world, 
       case "clash":
         if (step.slot) return `Add ${step.chosen.name} after Level ${label(step.slot.after) ?? ""}`;
         if (step.mode === "replace") return `Replace ${where} with ${step.chosen.name}`;
-        if (step.mode === "move") return `Move ${where} to World ${step.day}`;
+        if (step.mode === "move") return `Move ${where} to Day ${step.day}`;
         return level ? `Add ${step.chosen.name} after ${where}` : `Add ${step.chosen.name} to ${where}`;
       case "time":
         return `Change ${where}`;
@@ -228,7 +228,7 @@ export default function StopChange({ editor, guide, marks, files, level, world, 
       return i >= 0 && next ? `Fits between ${formatTime(rows[i].time)} and ${formatTime(next.time)}.` : "After the last stop of the day.";
     }
     if (mode === "replace") return "Keeps this stop's time slot.";
-    if (mode === "move") return `At the end of World ${toDay}.`;
+    if (mode === "move") return `At the end of Day ${toDay}.`;
     const after = addAfter ? day.rows.findIndex((r) => r.key === addAfter) : -1;
     const next = day.rows[after + 1];
     if (after < 0) return "The first stop of the day.";
@@ -375,7 +375,7 @@ export default function StopChange({ editor, guide, marks, files, level, world, 
                 <PixelChoice key={d.day} name="move-world" value={String(d.day)} checked={d.day === world}
                   onChange={() => d.day !== world && onMoveTo(d.day)} inputProps={{ "aria-disabled": off || undefined }}
                   className="flex min-h-11 items-center gap-2 px-3 py-2 text-left text-sm">
-                  World {d.day}
+                  Day {d.day}
                 </PixelChoice>
               ))}
             </fieldset>

@@ -45,7 +45,7 @@ export type Said = { lead: string; line: ChangeLine | null; tail: string };
 export function lineParts(l: ChangeLine): { word: string | null; rest: string } {
   if (l.word === "More") return { word: null, rest: l.text };
   if (l.word === "Copied") return { word: null, rest: `Copied ${l.text}` };
-  return { word: l.word, rest: `${l.day === null ? "" : ` · World ${l.day}`} · ${l.text}` };
+  return { word: l.word, rest: `${l.day === null ? "" : ` · Day ${l.day}`} · ${l.text}` };
 }
 
 /** The same line as plain text, for a confirm (which can't be bold) and for tests. */
@@ -207,7 +207,7 @@ export function farLine(km: number, city = "Baguio"): string {
 /** The confirm before a stop is removed (ux.md §4.7): its tick and photos are hidden, not deleted. */
 export function removeConfirm(plan: string, world: number, ticked: boolean, photos: number): string {
   const parts = [ticked ? "tick" : "", photos === 1 ? "1 photo" : photos > 1 ? `${photos} photos` : ""].filter(Boolean); // e2e W-5: always counted
-  const ask = `Remove ${plan} from World ${world}?`;
+  const ask = `Remove ${plan} from Day ${world}?`;
   if (!parts.length) return `${ask} Undo brings it back.`;
   const many = parts.length > 1 || photos > 1;
   return `${ask} Its ${parts.join(" and ")} ${many ? "are" : "is"} hidden, not deleted. Undo brings ${many ? "them" : "it"} back.`;
@@ -272,7 +272,7 @@ export function fitLines(fit: Fit, row: (key: string) => { plan: string; time: s
   const why = [near, free].filter(Boolean).join(" ") || null;
   const c = fit.condition;
   return {
-    when: `World ${fit.day} · ${formatTime(fit.time)} to ${formatTime(hhmmOf(start + STAY))}`,
+    when: `Day ${fit.day} · ${formatTime(fit.time)} to ${formatTime(hhmmOf(start + STAY))}`,
     slot: `After ${row(fit.after)?.plan ?? "a stop"}`,
     travel,
     moves,
