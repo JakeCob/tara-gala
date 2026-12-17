@@ -3,16 +3,10 @@
 import { useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { flags } from "@/lib/flags";
-import { askChatOnOpen, knownTripsRaw, parseKnownTrips } from "@/lib/trip";
+import { askChatOnOpen, homeChatSlug, knownTripsRaw } from "@/lib/trip";
 import { KaloyFab } from "./KaloyFab";
 
 const subscribeNothing = () => () => {};
-
-/** The home page's Ask Kaloy goes to the last trip this phone opened (TripView remembers each one it loads, most
- * recent first). No trip on this phone, no button. */
-export function homeChatSlug(raw: string | null): string | null {
-  return parseKnownTrips(raw)[0]?.slug ?? null;
-}
 
 /**
  * TG-75 Ask Kaloy on the home page (owner, 2026-11-24): the chat answers about one plan and the home page has none,

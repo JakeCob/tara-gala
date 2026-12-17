@@ -427,8 +427,9 @@ export function deleteLine(day: string | null): string {
 
 // ---------------------------------------------------------------- what this phone remembers
 
-/** A trip this phone has opened. wallet_slug lets a wallet page find the trip that holds its payout QRs. */
-export type KnownTrip = { slug: string; name: string; start_date: string; wallet_slug?: string | null };
+/** A trip this phone has opened. wallet_slug lets a wallet page find the trip that holds its payout QRs. checklist:
+ * whether its plan has a checklist, as the trip page last saw it (only those have Kaloy's chat); unset until then. */
+export type KnownTrip = { slug: string; name: string; start_date: string; wallet_slug?: string | null; checklist?: boolean };
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
 const KEY = "tg-trips";
 
@@ -456,7 +457,8 @@ export function knownTrips(store: Storage | null = storage()): KnownTrip[] {
     return raw.filter(
       (t): t is KnownTrip =>
         !!t && typeof t.slug === "string" && TRIP_SLUG.test(t.slug) && typeof t.name === "string" && typeof t.start_date === "string" &&
-        (t.wallet_slug === undefined || t.wallet_slug === null || (typeof t.wallet_slug === "string" && WALLET_SLUG.test(t.wallet_slug))),
+        (t.wallet_slug === undefined || t.wallet_slug === null || (typeof t.wallet_slug === "string" && WALLET_SLUG.test(t.wallet_slug))) &&
+        (t.checklist === undefined || typeof t.checklist === "boolean"),
     );
   } catch {
     return [];
@@ -468,15 +470,39 @@ export function parseKnownTrips(raw: string | null): KnownTrip[] {
   return knownTrips({ getItem: () => raw, setItem: () => {} });
 }
 
-/** Adds or updates one trip, most recent first. */
+/** Adds or updates one trip, most recent first. Keeps what the phone noted about its checklist unless the entry says. */
 export function rememberTrip(entry: KnownTrip, store: Storage | null = storage()): KnownTrip[] {
-  const next = [entry, ...knownTrips(store).filter((t) => t.slug !== entry.slug)].slice(0, 20);
+  const trips = knownTrips(store);
+  const before = trips.find((t) => t.slug === entry.slug)?.checklist;
+  const kept = entry.checklist === undefined && before !== undefined ? { ...entry, checklist: before } : entry;
+  const next = [kept, ...trips.filter((t) => t.slug !== entry.slug)].slice(0, 20);
   try {
     store?.setItem(KEY, JSON.stringify(next));
   } catch {
     // full or blocked: the trip still works, this phone just won't list it
   }
   return next;
+}
+
+/** TG-75: notes whether a known trip's plan has a checklist, in place (the order stays). True when the note changed. */
+export function noteChecklist(slug: string, checklist: boolean, store: Storage | null = storage()): boolean {
+  const trips = knownTrips(store);
+  const at = trips.findIndex((t) => t.slug === slug);
+  if (at < 0 || trips[at].checklist === checklist) return false;
+  trips[at] = { ...trips[at], checklist };
+  try {
+    store?.setItem(KEY, JSON.stringify(trips));
+  } catch {
+    return false; // as below
+  }
+  return true;
+}
+
+/** The home page's Ask Kaloy goes to the last trip this phone opened (TripView remembers each one it loads, most
+ * recent first). No trip, or its plan has no checklist so its chat can't open (a ready-made plan), no button. */
+export function homeChatSlug(raw: string | null): string | null {
+  const last = parseKnownTrips(raw)[0];
+  return last && last.checklist !== false ? last.slug : null;
 }
 
 /** Drops one trip from this phone's list (after it's deleted, or its link stops working). */
