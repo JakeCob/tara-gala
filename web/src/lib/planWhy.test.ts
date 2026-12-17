@@ -30,13 +30,13 @@ test("T61-Y1 the why line: 'Why: ' and the why as written; a '.' only when it do
 
 test("T61-Y2 a proposal's rows carry the why under their line; lines without one show no why", () => {
   const rows = L.changeRows([dropped, plain]) as (ReturnType<typeof L.lineParts> & { why?: string | null })[];
-  assert.deepEqual(rows[0], { word: "Dropped", rest: " · World 2 · BenCab Museum (made up)", why: `Why: ${WHY}.` });
-  assert.deepEqual(rows[1], { word: "Later", rest: " · World 2 · Lunch, by 30 min", why: null });
-  assert.deepEqual(L.lineParts(dropped), { word: "Dropped", rest: " · World 2 · BenCab Museum (made up)" }, "the line itself is unchanged (F13)");
+  assert.deepEqual(rows[0], { word: "Dropped", rest: " · Day 2 · BenCab Museum (made up)", why: `Why: ${WHY}.` });
+  assert.deepEqual(rows[1], { word: "Later", rest: " · Day 2 · Lunch, by 30 min", why: null });
+  assert.deepEqual(L.lineParts(dropped), { word: "Dropped", rest: " · Day 2 · BenCab Museum (made up)" }, "the line itself is unchanged (F13)");
 });
 
 test("T61-Y3 the one-line places never show a why: the bar, the Undo confirm, the plan just changed", () => {
-  assert.equal(L.linePlain(dropped), "Dropped · World 2 · BenCab Museum (made up)");
+  assert.equal(L.linePlain(dropped), "Dropped · Day 2 · BenCab Museum (made up)");
   assert.doesNotMatch(L.saidPlain(L.barSaid([dropped], "chat")), /Why/);
   const v: PlanVersion = { seq: 3, source: "chat", changes: [dropped], created_at: "2026-11-15T07:40:00Z" };
   assert.doesNotMatch(L.saidPlain(L.justChanged(v)), /Why/);
@@ -70,10 +70,10 @@ test("T61-Y11 review M1, then PR 2 UX Must 1: a Changes row stands for its versi
   assert.deepEqual(row([later, { ...dropped, why: "  " }]).line, later);
   // PR 2 UX Must 1: the one-line places use the same lead line, without its why (ux.md §3.2, §10)
   const v = { seq: 5, source: "chat" as const, changes: [later, dropped], created_at: at };
-  assert.equal(L.saidPlain(L.justChanged(v)), "The plan just changed: Dropped · World 2 · BenCab Museum (made up).");
-  assert.equal(L.saidPlain(L.barSaid(v.changes, "chat")), "Applied the chatbot's change: Dropped · World 2 · BenCab Museum (made up). And 1 more change.");
+  assert.equal(L.saidPlain(L.justChanged(v)), "The plan just changed: Dropped · Day 2 · BenCab Museum (made up).");
+  assert.equal(L.saidPlain(L.barSaid(v.changes, "chat")), "Applied the chatbot's change: Dropped · Day 2 · BenCab Museum (made up). And 1 more change.");
   const ask = L.undoConfirm({ seq: 5, versions: [v] }, new Map(), Date.now());
-  assert.ok(ask?.includes("Dropped · World 2 · BenCab Museum (made up).") && !ask.includes("Why"), `the Undo confirm names the lead line: ${ask}`);
+  assert.ok(ask?.includes("Dropped · Day 2 · BenCab Museum (made up).") && !ask.includes("Why"), `the Undo confirm names the lead line: ${ask}`);
 });
 
 test("T61-Y12 owner 2026-11-15: a place swap's why shows on the card and in Changes, like a removal's", () => {
@@ -91,7 +91,7 @@ test("T61-Y12 owner 2026-11-15: a place swap's why shows on the card and in Chan
   const row = L.historyRow({ seq: 6, source: "chat", changes: [later, out, into], created_at: "2026-11-15T09:00:00Z" }, "2026-11-15") as ReturnType<typeof L.historyRow> & { why: string | null };
   assert.deepEqual([row.line, row.why], [out, `Why: ${SWAP}.`]);
   // the one-line places use the lead line (the Out line, which has the why), without the why
-  assert.equal(L.saidPlain(L.barSaid([later, out, into], "chat")), "Applied the chatbot's change: Out · World 2 · Hill Station (made up). And 2 more changes.");
+  assert.equal(L.saidPlain(L.barSaid([later, out, into], "chat")), "Applied the chatbot's change: Out · Day 2 · Hill Station (made up). And 2 more changes.");
 });
 
 test("T61-Y13 PR 2 UX Must 1: one lead line per version, the same in Changes, the bar, the Undo confirm and the plan just changed", () => {
@@ -113,11 +113,11 @@ test("T61-Y13 PR 2 UX Must 1: one lead line per version, the same in Changes, th
 
   const at = "2026-11-16T10:39:00Z"; // 6:39 PM in Manila
   const v: PlanVersion = { seq: 7, source: "chat", changes: three, created_at: at };
-  assert.equal(L.saidPlain(L.barSaid(three, "chat")), "Applied the chatbot's change: Dropped · World 2 · Tam-awan Village (made up). And 2 more changes.");
-  assert.equal(L.saidPlain(L.barSaid(three, "undo")), "Undone: Dropped · World 2 · Tam-awan Village (made up). And 2 more changes.", "Undo names the taken-back version's lead line");
-  assert.equal(L.saidPlain(L.justChanged(v)), "The plan just changed: Dropped · World 2 · Tam-awan Village (made up).");
+  assert.equal(L.saidPlain(L.barSaid(three, "chat")), "Applied the chatbot's change: Dropped · Day 2 · Tam-awan Village (made up). And 2 more changes.");
+  assert.equal(L.saidPlain(L.barSaid(three, "undo")), "Undone: Dropped · Day 2 · Tam-awan Village (made up). And 2 more changes.", "Undo names the taken-back version's lead line");
+  assert.equal(L.saidPlain(L.justChanged(v)), "The plan just changed: Dropped · Day 2 · Tam-awan Village (made up).");
   assert.equal(L.undoConfirm({ seq: 7, versions: [v] }, new Map(), Date.parse("2026-11-16T11:00:00Z")),
-    "Undo the last change? Dropped · World 2 · Tam-awan Village (made up). It was saved at 6:39 PM, maybe from another phone.");
+    "Undo the last change? Dropped · Day 2 · Tam-awan Village (made up). It was saved at 6:39 PM, maybe from another phone.");
 
   // Changes: the lead line, its why under it, then the count, counted as the bar counts
   type Row = ReturnType<typeof L.historyRow> & { more?: string | null };

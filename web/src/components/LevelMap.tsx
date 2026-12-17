@@ -333,9 +333,9 @@ export default function LevelMap({ guide, marks, busy, problem, said, onOpenLeve
           const done = ls.filter((l) => l.done).length;
           return (
             <PixelButton key={d.day} variant={d.day === world ? "primary" : "secondary"} aria-pressed={d.day === world}
-              aria-label={marks ? `World ${d.day}, ${done} of ${ls.length} done` : `World ${d.day}`}
+              aria-label={marks ? `Day ${d.day}, ${done} of ${ls.length} done` : `Day ${d.day}`}
               className={tabs.tab} onClick={() => goTo(d.day)}>
-              <span className="font-bold">World {d.day}</span>
+              <span className="font-bold">Day {d.day}</span>
               {marks && <span className="ml-1 tabular-nums">{done}/{ls.length}</span>}
             </PixelButton>
           );
@@ -345,7 +345,7 @@ export default function LevelMap({ guide, marks, busy, problem, said, onOpenLeve
       {/* The world: a fixed light screen in both themes, so it frames and focuses in Ink as the overworld map does */}
       {/* The zig-zag's stops and levels sit in a centred band, so they stay together on a tablet (TG-55); from lg the snake has the whole row (TG-56) */}
       <div className="w-full">
-        <section ref={screen} aria-label={`World ${day.day} map`} className="pixel-frame bg-screen pixelated relative w-full overflow-hidden"
+        <section ref={screen} aria-label={`Day ${day.day} map`} className="pixel-frame bg-screen pixelated relative w-full overflow-hidden"
           style={{
             height,
             backgroundImage: `url(${spriteSrc("tile-grass")})`, backgroundSize: "32px",
@@ -355,7 +355,7 @@ export default function LevelMap({ guide, marks, busy, problem, said, onOpenLeve
           } as CSSProperties}>
           {W > 0 && <WorldGround W={W} count={list.length} world={day.day} />}
           <div aria-hidden="true" className="absolute inset-x-2 top-2 pixel-frame bg-flag-blue px-3 py-1 text-center">
-            <span className={cx(PX.h2, "text-screen-paper")}>World {day.day}</span>
+            <span className={cx(PX.h2, "text-screen-paper")}>Day {day.day}</span>
           </div>
           <div className={BAND} style={{ maxWidth: band }}>
             <span aria-hidden="true" className="absolute" style={{ left: `calc(${start.x}${u} + ${snake ? 116 : -100}px)`, top: start.y - 12 }}><Sprite name="vehicle-bus" scale={1} /></span>
@@ -414,7 +414,7 @@ export default function LevelMap({ guide, marks, busy, problem, said, onOpenLeve
       {editing && editor && (
         <div className="flex flex-wrap gap-2">
           <PixelButton variant="secondary" className="inline-flex items-center px-4 text-sm" aria-disabled={!editor.can || undefined} onClick={() => editor.can && setAdding(true)}>
-            Add a stop to World {day.day}
+            Add a stop to Day {day.day}
           </PixelButton>
           {editor.chat && !(flags.kaloy && flags.kaloyFab) && (
             <PixelButton variant="secondary" className="inline-flex items-center px-4 text-sm"
@@ -437,13 +437,13 @@ export default function LevelMap({ guide, marks, busy, problem, said, onOpenLeve
           change={editor && { editor, guide, marks: marks ?? [], files: photos?.files ?? [], world: day.day, onDone: changed, onAsk: editor.chat ? askChat : undefined }} />
       )}
       {adding && editor && (
-        <PlanDialog label={`Add a stop to World ${day.day}`} bare onClose={() => setAdding(false)}>
+        <PlanDialog label={`Add a stop to Day ${day.day}`} bare onClose={() => setAdding(false)}>
           <StopChange editor={editor} guide={guide} marks={marks ?? []} files={photos?.files ?? []} level={null} world={day.day} start="find" onClose={() => setAdding(false)} onDone={changed}
             onAsk={editor.chat ? askChat : undefined} />
         </PlanDialog>
       )}
       {linking && editor && (
-        <PlanDialog label={linkLevel ? (linking.start === "replace" ? `Replace Level ${linkLevel.label}` : `Add a stop after Level ${linkLevel.label}`) : `Add a stop to World ${linking.world}`} bare onClose={() => setLinking(null)}>
+        <PlanDialog label={linkLevel ? (linking.start === "replace" ? `Replace Level ${linkLevel.label}` : `Add a stop after Level ${linkLevel.label}`) : `Add a stop to Day ${linking.world}`} bare onClose={() => setLinking(null)}>
           <StopChange editor={editor} guide={guide} marks={marks ?? []} files={photos?.files ?? []} level={linkLevel} world={linking.world} start={linkLevel ? linking.start : "find"}
             onClose={() => setLinking(null)} onDone={changed} />
         </PlanDialog>

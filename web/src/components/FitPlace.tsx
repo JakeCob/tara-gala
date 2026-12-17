@@ -72,11 +72,11 @@ export default function FitPlace({ editor, guide, marks, chosen, start, onNext, 
     return (
       <div className="flex flex-col gap-3">
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-semibold">World</legend>
+          <legend className="mb-1 text-sm font-semibold">Day</legend>
           {guide.days.map((d) => (
             <PixelChoice key={d.day} name="fit-world" value={String(d.day)} checked={d.day === day} onChange={() => { setDay(d.day); setAfter(null); }}
               className="flex min-h-11 items-center gap-2 px-3 py-2 text-left text-sm">
-              World {d.day}
+              Day {d.day}
             </PixelChoice>
           ))}
         </fieldset>

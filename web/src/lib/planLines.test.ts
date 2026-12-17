@@ -15,32 +15,32 @@ const v = (seq: number, source: PlanVersion["source"], changes: ChangeLine[], cr
 const plain = (s: Said | string) => saidPlain(s);
 
 test("T61-L1 one display for a change line: the word, its World, the server's text verbatim; More plain, Copied as a phrase", () => {
-  assert.deepEqual(lineParts(L("New", "Café Yagam at 3:00 PM")), { word: "New", rest: " · World 1 · Café Yagam at 3:00 PM" });
+  assert.deepEqual(lineParts(L("New", "Café Yagam at 3:00 PM")), { word: "New", rest: " · Day 1 · Café Yagam at 3:00 PM" });
   assert.deepEqual(lineParts(L("Bus", "Home: Victory Liner 4:10 PM", null)), { word: "Bus", rest: " · Home: Victory Liner 4:10 PM" }, "no day, no World");
   assert.deepEqual(lineParts({ word: "More", day: null, text: "and 3 more changes" }), { word: null, rest: "and 3 more changes" });
   assert.deepEqual(lineParts({ word: "Copied", day: null, text: "the plan" }), { word: null, rest: "Copied the plan" });
-  assert.equal(linePlain(L("Later", "Burnham Park to 4:00 PM", 3)), "Later · World 3 · Burnham Park to 4:00 PM", "the time is never stripped");
+  assert.equal(linePlain(L("Later", "Burnham Park to 4:00 PM", 3)), "Later · Day 3 · Burnham Park to 4:00 PM", "the time is never stripped");
   assert.deepEqual(changeRows([L("New", "Cafe at 3:00 PM"), { word: "More", day: null, text: "and 3 more changes" }]), [
-    { word: "New", rest: " · World 1 · Cafe at 3:00 PM", why: null }, { word: null, rest: "and 3 more changes", why: null },
+    { word: "New", rest: " · Day 1 · Cafe at 3:00 PM", why: null }, { word: null, rest: "and 3 more changes", why: null },
   ], "proposals use the same display; a line with no why gets none (TG-61 why, planWhy.test.ts)");
 });
 
 test("T61-L2 the bar: a lead for what happened, then the first line; more lines are counted, a removal says Undo brings it back", () => {
-  assert.equal(plain(barSaid([L("New", "Café Yagam at 3:00 PM")], "save")), "Saved: New · World 1 · Café Yagam at 3:00 PM.");
-  assert.equal(plain(barSaid([L("Dropped", "Museum", 3)], "save")), "Saved: Dropped · World 3 · Museum. Undo brings it back.");
+  assert.equal(plain(barSaid([L("New", "Café Yagam at 3:00 PM")], "save")), "Saved: New · Day 1 · Café Yagam at 3:00 PM.");
+  assert.equal(plain(barSaid([L("Dropped", "Museum", 3)], "save")), "Saved: Dropped · Day 3 · Museum. Undo brings it back.");
   // UX review Must 2: after Undo, the lines of the version it took back; the tail only after a hand removal
-  assert.equal(plain(barSaid([L("New", "Cafe at 3:00 PM")], "undo")), "Undone: New · World 1 · Cafe at 3:00 PM.");
-  assert.equal(plain(barSaid([L("Dropped", "Cafe")], "undo")), "Undone: Dropped · World 1 · Cafe.", "no Undo brings it back: the button reads Redo");
-  assert.equal(plain(barSaid([L("New", "Cafe at 3:00 PM")], "redo")), "Put back: New · World 1 · Cafe at 3:00 PM.");
-  assert.equal(plain(barSaid([L("Dropped", "Cafe")], "redo")), "Put back: Dropped · World 1 · Cafe.");
-  assert.equal(plain(barSaid([L("Dropped", "Cafe")], "chat")), "Applied the chatbot's change: Dropped · World 1 · Cafe.");
-  assert.equal(plain(barSaid([L("New", "Cafe at 3:00 PM")], "chat")), "Applied the chatbot's change: New · World 1 · Cafe at 3:00 PM.");
-  assert.equal(plain(barSaid([L("New", "Cafe"), L("Later", "Lunch to 1:00 PM")], "save")), "Saved: New · World 1 · Cafe. And 1 more change.");
+  assert.equal(plain(barSaid([L("New", "Cafe at 3:00 PM")], "undo")), "Undone: New · Day 1 · Cafe at 3:00 PM.");
+  assert.equal(plain(barSaid([L("Dropped", "Cafe")], "undo")), "Undone: Dropped · Day 1 · Cafe.", "no Undo brings it back: the button reads Redo");
+  assert.equal(plain(barSaid([L("New", "Cafe at 3:00 PM")], "redo")), "Put back: New · Day 1 · Cafe at 3:00 PM.");
+  assert.equal(plain(barSaid([L("Dropped", "Cafe")], "redo")), "Put back: Dropped · Day 1 · Cafe.");
+  assert.equal(plain(barSaid([L("Dropped", "Cafe")], "chat")), "Applied the chatbot's change: Dropped · Day 1 · Cafe.");
+  assert.equal(plain(barSaid([L("New", "Cafe at 3:00 PM")], "chat")), "Applied the chatbot's change: New · Day 1 · Cafe at 3:00 PM.");
+  assert.equal(plain(barSaid([L("New", "Cafe"), L("Later", "Lunch to 1:00 PM")], "save")), "Saved: New · Day 1 · Cafe. And 1 more change.");
   const lines = [L("New", "Café Yagam"), L("Later", "Check in", 1), L("Later", "Dinner", 1), { word: "More", day: null, text: "and 5 more changes" }];
-  assert.equal(plain(barSaid(lines, "save")), "Saved: New · World 1 · Café Yagam. And 7 more changes.", "the lines after the first, plus More's number");
+  assert.equal(plain(barSaid(lines, "save")), "Saved: New · Day 1 · Café Yagam. And 7 more changes.", "the lines after the first, plus More's number");
   assert.equal(
     plain(barSaid([L("Dropped", "Museum")], "save", { firstCopy: true })),
-    "Saved: Dropped · World 1 · Museum. Undo brings it back. This trip now has its own copy of the plan. The shared plan's link doesn't change.",
+    "Saved: Dropped · Day 1 · Museum. Undo brings it back. This trip now has its own copy of the plan. The shared plan's link doesn't change.",
   );
   const said = barSaid([L("New", "Cafe")], "save");
   assert.deepEqual(said, { lead: "Saved: ", line: L("New", "Cafe"), tail: "." }, "structured, so the word can be bold");
@@ -54,7 +54,7 @@ test("T61-L3 Changes, the plan just changed line and their times: no level numbe
   assert.equal(historyRow(v(5, "undo", [L("Dropped", "Cafe")]), "2026-11-09").lead, "Undo: ", "UX review Must 2: an undo or redo version says so, with its own lines");
   assert.equal(historyRow(v(3, "hand", [L("Dropped", "Cafe")]), "2026-11-09").lead, "");
   assert.deepEqual(historyRow(v(0, "copy", [{ word: "Copied", day: null, text: "the plan" }]), "2026-11-09").line, { word: "Copied", day: null, text: "the plan" });
-  assert.equal(plain(justChanged(v(3, "hand", [L("New", "Café Yagam at 3:00 PM")]))), "The plan just changed: New · World 1 · Café Yagam at 3:00 PM.");
+  assert.equal(plain(justChanged(v(3, "hand", [L("New", "Café Yagam at 3:00 PM")]))), "The plan just changed: New · Day 1 · Café Yagam at 3:00 PM.");
 });
 
 test("T61-L5 Undo becomes Redo after an undo; it asks first when the change may be another phone's, with the line as shown", () => {
@@ -65,7 +65,7 @@ test("T61-L5 Undo becomes Redo after an undo; it asks first when the change may 
   assert.equal(undoLabel(edits([v(3, "hand", [L("New", "Cafe")])])), "Undo");
   const newest = edits([v(3, "hand", [L("New", "Café Yagam at 3:00 PM")])]);
   assert.equal(undoConfirm(newest, mine, Date.parse("2026-11-09T07:15:00Z")), null, "this phone's own change, 3 minutes ago");
-  assert.equal(undoConfirm(newest, mine, Date.parse("2026-11-09T07:30:00Z")), "Undo the last change? New · World 1 · Café Yagam at 3:00 PM. It was saved at 3:12 PM, maybe from another phone.");
+  assert.equal(undoConfirm(newest, mine, Date.parse("2026-11-09T07:30:00Z")), "Undo the last change? New · Day 1 · Café Yagam at 3:00 PM. It was saved at 3:12 PM, maybe from another phone.");
   assert.equal(undoConfirm(newest, new Map(), Date.parse("2026-11-09T07:13:00Z")) !== null, true, "another phone's");
 });
 
@@ -95,9 +95,9 @@ test("T61-L7 how to get there: a route with its Checked line, or an estimate wit
 test("T61-L8 far, removal and bus lines", () => {
   assert.equal(farLine(243), "This is about 240 km from Baguio. Add it anyway?");
   assert.equal(farLine(26.4), "This is about 26 km from Baguio. Add it anyway?");
-  assert.equal(removeConfirm("Burnham Park walk", 1, true, 2), "Remove Burnham Park walk from World 1? Its tick and 2 photos are hidden, not deleted. Undo brings them back.");
-  assert.equal(removeConfirm("Museum", 3, true, 0), "Remove Museum from World 3? Its tick is hidden, not deleted. Undo brings it back.");
-  assert.equal(removeConfirm("Museum", 3, false, 0), "Remove Museum from World 3? Undo brings it back.");
+  assert.equal(removeConfirm("Burnham Park walk", 1, true, 2), "Remove Burnham Park walk from Day 1? Its tick and 2 photos are hidden, not deleted. Undo brings them back.");
+  assert.equal(removeConfirm("Museum", 3, true, 0), "Remove Museum from Day 3? Its tick is hidden, not deleted. Undo brings it back.");
+  assert.equal(removeConfirm("Museum", 3, false, 0), "Remove Museum from Day 3? Undo brings it back.");
   assert.equal(busWarningLine("retired", "2026-11-06"), "This bus isn't on the schedule any more.");
   assert.equal(busWarningLine("gone", "2026-11-06"), "This bus isn't on the schedule any more.");
   assert.equal(busWarningLine("not_running", "2026-11-06"), "This bus isn't on the schedule for Fri, Nov 6 any more.");
@@ -128,7 +128,7 @@ test("T61-L10 where it fits: each card's five lines, from the server's fit (ux.m
     condition: null, reason: { kind: "near_stops" as const, near_key: "d2-04", near_km: 0.4, free_min: 90, dropped: 0 },
   };
   assert.deepEqual(fitLines(best, row), {
-    when: "World 2 · 2:00 PM to 3:00 PM", slot: "After BenCab Museum", travel: "Taxi, about 8 min, 2.1 km (estimate)", moves: "Nothing else moves.",
+    when: "Day 2 · 2:00 PM to 3:00 PM", slot: "After BenCab Museum", travel: "Taxi, about 8 min, 2.1 km (estimate)", moves: "Nothing else moves.",
     why: "Near BenCab Museum (400 m). 1 h 30 min free there.", chip: null,
   });
   const second = { ...best, day: 1, after: "d1-04", time: "16:30", leg: { kind: "estimate" as const, mode: "walk" as const, minutes: 12, km: 0.9 },
@@ -155,7 +155,7 @@ test("T61-L10 where it fits: each card's five lines, from the server's fit (ux.m
 });
 
 test("T61-L11 after a fit's Apply the line names the World, since the map may show another day; a route with no minutes leaves them out", () => {
-  assert.equal(saidPlain(barSaid([L("New", "Ghibli Store at 2:00 PM", 2)], "save")), "Saved: New · World 2 · Ghibli Store at 2:00 PM.", "F13 FINAL: the line names the World");
+  assert.equal(saidPlain(barSaid([L("New", "Ghibli Store at 2:00 PM", 2)], "save")), "Saved: New · Day 2 · Ghibli Store at 2:00 PM.", "F13 FINAL: the line names the World");
   assert.equal(legLines({ kind: "route", last_mile_route_id: "lm", mode: "jeep", minutes: null, fare_min_php: 13, fare_max_php: 15, signboard: "Trancoville", last_verified_at: null }).line, "Jeep, Trancoville signboard · ₱13–15");
 });
 
@@ -172,9 +172,9 @@ test("T61-L12 where a link's pin came from (round 5): the link, the address (che
 // ---------------------------------------------------------------- tg-build7's e2e findings on a38d093 (W-1 to W-9)
 
 test("T61-L13 (e2e W-5) the remove confirm counts a single photo: 'tick and 1 photo'", () => {
-  assert.equal(removeConfirm("Museum", 3, true, 1), "Remove Museum from World 3? Its tick and 1 photo are hidden, not deleted. Undo brings them back.");
-  assert.equal(removeConfirm("Museum", 3, false, 1), "Remove Museum from World 3? Its 1 photo is hidden, not deleted. Undo brings it back.");
-  assert.equal(removeConfirm("Museum", 3, true, 2), "Remove Museum from World 3? Its tick and 2 photos are hidden, not deleted. Undo brings them back.");
+  assert.equal(removeConfirm("Museum", 3, true, 1), "Remove Museum from Day 3? Its tick and 1 photo are hidden, not deleted. Undo brings them back.");
+  assert.equal(removeConfirm("Museum", 3, false, 1), "Remove Museum from Day 3? Its 1 photo is hidden, not deleted. Undo brings it back.");
+  assert.equal(removeConfirm("Museum", 3, true, 2), "Remove Museum from Day 3? Its tick and 2 photos are hidden, not deleted. Undo brings them back.");
 });
 
 test("T61-L14 (e2e W-6) a redo is saved as an undo too: an odd run of undos reads Redo, an even run reads Undo", () => {
