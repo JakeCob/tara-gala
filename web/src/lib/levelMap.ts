@@ -68,6 +68,11 @@ export function roadStops(points: readonly Point[], start: Point, goal: Point, W
 
 /** The road as 3px cells: discs stamped along S-curves between the stops, so it's chunky pixels at any width. */
 export function pixelRoad(stops: readonly { x: number; y: number }[], W: number, H: number, half = 12): Road {
+  return paintRoad(curvePath(stops), W, H, half);
+}
+
+/** The phone road's centre line: an S-curve between each two stops, 81 close points each. The map's walk follows it too. */
+export function curvePath(stops: readonly { x: number; y: number }[]): { x: number; y: number }[] {
   const path: { x: number; y: number }[] = [];
   for (let i = 1; i < stops.length; i++) {
     const a = stops[i - 1];
@@ -79,7 +84,7 @@ export function pixelRoad(stops: readonly { x: number; y: number }[], W: number,
       path.push({ x: (u * u * u + 3 * u * u * t) * a.x + (3 * u * t * t + t * t * t) * b.x, y: u * u * u * a.y + 3 * u * t * (u + t) * mid + t * t * t * b.y });
     }
   }
-  return paintRoad(path, W, H, half);
+  return path;
 }
 
 /** Discs stamped along a path of close points, in three layers. */
@@ -231,8 +236,8 @@ export function snakeMap(count: number, W: number): Snake {
   };
 }
 
-/** The snake's centre line: down from START, along each row, with rounded corners at a row's end. */
-function snakeRoute(m: Snake, W: number): { x: number; y: number }[] {
+/** The snake's centre line: down from START, along each row, with rounded corners at a row's end. The walk follows it too. */
+export function snakeRoute(m: Snake, W: number): { x: number; y: number }[] {
   const corners: Point[] = [m.start, { x: m.start.x, y: SNAKE_TOP }];
   for (let row = 0; row < m.rows - 1; row++) {
     const x = row % 2 ? SNAKE_TURN : W - SNAKE_TURN;

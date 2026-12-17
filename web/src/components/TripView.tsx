@@ -608,6 +608,7 @@ export default function TripView({ slug }: { slug: string }) {
         <LevelMap
           guide={theGuide}
           city={city}
+          party={shown?.party}
           marks={trip.marks}
           editor={editor}
           copyLine={copyLine(!!shown?.edited, trip.plan_edits)}

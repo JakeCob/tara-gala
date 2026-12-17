@@ -219,11 +219,11 @@ test("TG56-9 a plan with a guide: the level map only, as wide as a trip; a prema
   const old = list.indexOf("<OverworldMap");
   assert.equal(list.match(/<OverworldMap /g)?.length, 1, "the old map is drawn once");
   assert.doesNotMatch(list.slice(guided, list.indexOf(") : map ? (")), /OverworldMap|Tap a stop/, "and never in the guide's branch");
-  assert.ok(guided > 0 && guided < list.indexOf("<LevelMap guide={it.guide} />") && list.indexOf("<LevelMap guide={it.guide} />") < old, "the guide's branch comes first");
+  assert.ok(guided > 0 && guided < list.indexOf("<LevelMap guide={it.guide} party={it.party} />") && list.indexOf("<LevelMap guide={it.guide} party={it.party} />") < old, "the guide's branch comes first");
   assert.equal(list.match(/<LevelMap /g)?.length, 1);
   assert.match(list, /it\.guide \? "lg:\[&_button\]:w-auto lg:\[&_button\]:self-start" : undefined/, "Copy link doesn't stretch across the row");
   assert.match(list, /\) : map \? \(\n\s+<>\n\s+<p className="text-sm">Tap a stop or a ride for details\.<\/p>/, "the old map stays for plans without a guide");
-  assert.match(list, /<div data-wide="" className="contents">\n\s+<LevelMap guide=\{it\.guide\} \/>\n\s+\{confirmNote && <p className=\{PX\.meta\}>\{confirmNote\}<\/p>\}/, "confirm with the operator stays");
+  assert.match(list, /<div data-wide="" className="contents">\n\s+<LevelMap guide=\{it\.guide\} party=\{it\.party\} \/>\n\s+\{confirmNote && <p className=\{PX\.meta\}>\{confirmNote\}<\/p>\}/, "confirm with the operator stays");
   assert.match(readFileSync("src/app/i/[slug]/page.tsx", "utf8"), /md:max-w-md lg:has-\[\[data-wide\]\]:max-w-none/, "from lg only, and only with a guide");
 });
 

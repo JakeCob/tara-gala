@@ -693,15 +693,24 @@ test("T18 no @font-face and no literal font-family outside next/font", () => {
   }
 });
 
-// T22 (B15)
-test("T22 no animation anywhere in the theme", () => {
+// T22 (B15). One exception, the owner's (2026-12-17: "I want the worlds and characters to be moving"): the moving map,
+// behind NEXT_PUBLIC_MAP_MOTION, which stops under reduce motion. Its loops are the "Map motion" block of globals.css
+// (mapMotion.test.ts MM8 pins it), and LevelMap only staggers them with animationDelay
+test("T22 no animation anywhere in the theme, but the moving map's own block", () => {
   const files = [
     new URL("src/app/globals.css", WEB),
     ...walkFiles(new URL("src/", WEB)).filter((url) => url.pathname.endsWith(".tsx")),
   ];
   for (const url of files) {
-    const source = readFileSync(url, "utf8");
+    let source = readFileSync(url, "utf8");
     const where = url.pathname.slice(new URL(WEB).pathname.length);
+    if (where === "src/app/globals.css") {
+      const from = source.indexOf("/* Map motion");
+      const to = source.indexOf("/* End map motion */");
+      assert.ok(from >= 0 && to > from, "the moving map's block is marked");
+      source = source.slice(0, from) + source.slice(to);
+    }
+    if (where === "src/components/LevelMap.tsx") source = source.replaceAll("animationDelay", "");
     assert.doesNotMatch(source, /transition|animate-|@keyframes|duration-|animation/, where);
   }
 });
