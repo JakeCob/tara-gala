@@ -8,10 +8,11 @@ import { Sprite } from "@/components/WorldSheet";
 import { formatClass, formatTime, formatVerified } from "@/lib/api";
 import { type BusTable, type Guide, type GuideRow, type Mark, marksByKey, pickMark, placeIcon, rowMark, todoMark, whereNow } from "@/lib/guide";
 import {
-  BAND_PX, SIGN_DROP, SIGN_GAP, SNAKE_MIN_PX, START_POINT, TILE_PX, type Level, goalPoint, levelPoints, levelScenery, levels, nextLevel, pixelRoad, placeMapsUrl, roadStops, runsPath, snakeMap, snakeRoad, snakeScenery,
+  BAND_PX, SIGN_DROP, SIGN_GAP, SNAKE_MIN_PX, START_POINT, TILE_PX, type Level, curvePath, goalPoint, levelPoints, levelScenery, levels, nextLevel, pixelRoad, placeMapsUrl, roadStops, runsPath, snakeMap, snakeRoad, snakeRoute, snakeScenery,
   startWorld, worldHeight, worldTabs,
 } from "@/lib/levelMap";
 import { flags } from "@/lib/flags";
+import { type Cast, SLIDE_MS, partyCast, partyShift, reducedMotion, sceneryDelay, sceneryMotion, slideFrames, slideFrom, walkFrames, walkMs, walkPath } from "@/lib/mapMotion";
 import { KALOY_WORDS } from "@/lib/kaloy";
 import { lookFor } from "@/lib/party";
 import { chibiLook, spriteSrc } from "@/lib/sprites";
@@ -65,6 +66,9 @@ type Props = {
   city?: string;
   /** TG-69: where the trip page's Next up card sends the map; a new n each time. Only the trip page passes it */
   jump?: { day?: number; key?: string; menu?: "buses" | "todo"; n: number };
+  /** The plan's party: with NEXT_PUBLIC_MAP_MOTION, one chibi per person stands on the map (up to 4, then +N). Without
+   * it, today's one chibi */
+  party?: readonly { type: string }[] | null;
 };
 
 type Menu = "buses" | "budget" | "todo" | "sources" | "album";
@@ -80,7 +84,7 @@ const GROUP = lookFor("adult", 0)!; // the group on the map: the first look of t
  * level, and tapping a level opens its dialog: what to do, Done or Not yet, and that level's photos. Below the map, a
  * menu opens the buses, budget, to-dos, sources and the trip's album.
  */
-export default function LevelMap({ guide, marks, busy, problem, said, onOpenLevel, onTick, onPick, photos, editor, copyLine, recap, spending, city, jump }: Props) {
+export default function LevelMap({ guide, marks, busy, problem, said, onOpenLevel, onTick, onPick, photos, editor, copyLine, recap, spending, city, jump, party }: Props) {
   const live = !!onTick;
   const byKey = marksByKey(marks ?? []);
   const [world, setWorld] = useState(() => startWorld(guide, marks ?? []));
@@ -139,6 +143,42 @@ export default function LevelMap({ guide, marks, busy, problem, said, onOpenLeve
     const target = screen.current?.querySelector("[data-next]") ?? screen.current?.querySelector("[data-level] button");
     target?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   });
+  // The moving map (NEXT_PUBLIC_MAP_MOTION, owner 2026-12-17). Off, none of this draws or runs: the map is today's
+  const motion = flags.mapMotion;
+  const cast = useMemo(() => partyCast(party), [party]);
+  useEffect(() => {
+    if (motion) console.info("[tg-trip] map motion on party=%d reduce=%s", cast.count, reducedMotion() ? "yes" : "no");
+  }, [motion, cast.count]);
+  // Q7b: where the party stands on this Day's map (a level, START, or not on it). When that changes on the same Day
+  // (someone ticked), it walks the road from the old place to the new one, hopping (Q9)
+  const standing = here && list.some((l) => l.row.key === here.key) ? here.key : atStart ? "start" : null;
+  const stood = useRef<{ day: number; at: string | null } | null>(null);
+  useLayoutEffect(() => {
+    const was = stood.current;
+    stood.current = { day: day.day, at: standing };
+    if (!motion || reducedMotion()) return;
+    if (!was || was.day !== day.day || !was.at || !standing || was.at === standing || W <= 0) return;
+    const stops = snake ? [start, ...points, goal] : roadStops(points, start, goal, W); // px, as the road is drawn
+    const at = (key: string) => (key === "start" ? stops[0] : stops[1 + list.findIndex((l) => l.row.key === key)]);
+    const from = at(was.at);
+    const to = at(standing);
+    const walker = screen.current?.querySelector<HTMLElement>("[data-party]");
+    if (!from || !to || !walker) return;
+    const path = walkPath(snake ? snakeRoute(snake, W) : curvePath(stops), from, to);
+    const shift = (at: string) => partyShift(at === "start" || at === "road" ? at : "level", walker.offsetWidth, !!snake);
+    console.info("[tg-trip] map walk from=%s to=%s", was.at, standing);
+    walker.animate(walkFrames(path, to, { from: shift(was.at), road: shift("road"), to: shift(standing) }), { duration: walkMs(path), easing: "linear" });
+  }, [day.day, standing, motion, W]); // eslint-disable-line react-hooks/exhaustive-deps -- the geometry follows W and the Day
+  // Q10: a new Day slides in from the side it's on, inside the map's frame
+  const shownDay = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const prev = shownDay.current;
+    shownDay.current = day.day;
+    if (!motion || reducedMotion()) return;
+    const dir = slideFrom(prev, day.day);
+    if (!dir || !screen.current) return;
+    for (const child of Array.from(screen.current.children)) (child as HTMLElement).animate(slideFrames(dir), { duration: SLIDE_MS, easing: "ease-out" });
+  }, [day.day, motion]);
   // The first marks can be a saved copy (TG-57): follow the group until someone picks a World, and leave an open dialog's World alone
   const tabPicked = useRef(false);
   const groupDay = here?.day;
@@ -358,13 +398,13 @@ export default function LevelMap({ guide, marks, busy, problem, said, onOpenLeve
             <span className={cx(PX.h2, "text-screen-paper")}>Day {day.day}</span>
           </div>
           <div className={BAND} style={{ maxWidth: band }}>
-            <span aria-hidden="true" className="absolute" style={{ left: `calc(${start.x}${u} + ${snake ? 116 : -100}px)`, top: start.y - 12 }}><Sprite name="vehicle-bus" scale={1} /></span>
+            <span key={motion ? `bus-${day.day}` : undefined} aria-hidden="true" className={cx("absolute", motion && "tg-bus-in")} style={{ left: `calc(${start.x}${u} + ${snake ? 116 : -100}px)`, top: start.y - 12 }}><Sprite name="vehicle-bus" scale={1} /></span>
             <span className={cx("absolute -translate-x-1/2 -translate-y-1/2 pixel-frame bg-screen-paper px-2 py-0.5", PX.pressStart)} style={{ left: `${start.x}${u}`, top: start.y }}>
               Start
             </span>
             {atStart && (
               <span aria-hidden="true" data-party="" className="absolute z-10" style={{ left: `calc(${start.x}${u} + ${snake ? 48 : 40}px)`, top: start.y - 16 }}>
-                <Sprite name={chibiLook(GROUP, "idle-1")} scale={2} />
+                {motion ? <PartyLine cast={cast} /> : <Sprite name={chibiLook(GROUP, "idle-1")} scale={2} />}
               </span>
             )}
             <span className={cx("absolute inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 pixel-frame bg-flag-yellow px-2 py-0.5", PX.pressStart)} style={{ left: `${goal.x}${u}`, top: goal.y }}>
@@ -388,7 +428,7 @@ export default function LevelMap({ guide, marks, busy, problem, said, onOpenLeve
                       <Sprite name={placeIcon(l.row.place) ?? "place-other"} scale={2} />
                       <span aria-hidden="true" className={cx("absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap", PX.screenTag)}>{l.label}</span>
                       {l.done && <span aria-hidden="true" className="absolute -top-3 -right-3"><Sprite name="ui-badge-verified" scale={2} /></span>}
-                      {isHere && <span aria-hidden="true" data-party="" className="absolute -top-12 left-1/2 -translate-x-1/2"><Sprite name={chibiLook(GROUP, "idle-1")} scale={2} className="max-w-none" /></span>}
+                      {isHere && <span aria-hidden="true" data-party="" className="absolute -top-12 left-1/2 -translate-x-1/2">{motion ? <PartyLine cast={cast} /> : <Sprite name={chibiLook(GROUP, "idle-1")} scale={2} className="max-w-none" />}</span>}
                     </span>
                     <span className="min-w-0 max-w-88 flex-1 pixel-frame bg-screen-paper px-2 py-1 leading-snug text-screen-ink" style={snake ? { marginTop: TILE_PX / 2 + SIGN_DROP } : undefined}>
                       <span className="block text-sm font-bold tabular-nums">{formatTime(l.row.time)}</span>
@@ -466,6 +506,27 @@ export default function LevelMap({ guide, marks, busy, problem, said, onOpenLeve
   );
 }
 
+/**
+ * The moving map's party (Q7a, Q8): one chibi per person, up to 4 in a line, then +N. Each bounces a pixel unit while
+ * its two idle frames take turn, a beat apart so the line isn't in step. Under reduce motion they stand still (globals.css).
+ */
+function PartyLine({ cast }: { cast: Cast }) {
+  return (
+    <span className="flex items-end">
+      {cast.looks.map((look, i) => {
+        const beat = { animationDelay: `${-0.2 * i}s` };
+        return (
+          <span key={i} className="tg-bounce relative shrink-0" style={{ ...beat, marginLeft: i ? -30 : 0 }}>
+            <Sprite name={chibiLook(look, "idle-1")} scale={2} className="tg-frame-a block max-w-none" style={beat} />
+            <Sprite name={chibiLook(look, "idle-2")} scale={2} className="tg-frame-b absolute inset-0 max-w-none" style={beat} />
+          </span>
+        );
+      })}
+      {cast.more > 0 && <span className={cx("ml-1 self-center", PX.screenTag)}>+{cast.more}</span>}
+    </span>
+  );
+}
+
 /** The pixel road and the scenery, which only change with the world, its levels or the screen's width. */
 function WorldGround({ W, count, world }: { W: number; count: number; world: number }) {
   const map = useMemo(() => (W >= SNAKE_MIN_PX ? snakeMap(count, W) : null), [W, count]);
@@ -478,6 +539,7 @@ function WorldGround({ W, count, world }: { W: number; count: number; world: num
     const seed = fnv1a(`world-${world}`);
     return map ? snakeScenery(map, W, seed) : levelScenery(levelPoints(count), W, seed);
   }, [map, W, count, world]);
+  const motion = flags.mapMotion; // Q7d: animals sway, pines in the wind, the terraces shimmer, each at its own beat
   return (
     <>
       <svg aria-hidden="true" className="absolute top-0 left-0" width={W} height={H} viewBox={`0 0 ${W} ${H}`} shapeRendering="crispEdges">
@@ -486,7 +548,8 @@ function WorldGround({ W, count, world }: { W: number; count: number; world: num
         <path d={road.dash} className="fill-screen-paper" />
       </svg>
       {scenery.map((d) => (
-        <span key={`${d.name}-${d.x}-${d.y}`} aria-hidden="true" className="pointer-events-none absolute" style={{ left: d.x, top: d.y }}>
+        <span key={`${d.name}-${d.x}-${d.y}`} aria-hidden="true" className={cx("pointer-events-none absolute", motion && sceneryMotion(d.name))}
+          style={motion && sceneryMotion(d.name) ? { left: d.x, top: d.y, animationDelay: sceneryDelay(d.x, d.y) } : { left: d.x, top: d.y }}>
           <Sprite name={d.name} scale={2} />
         </span>
       ))}

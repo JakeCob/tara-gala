@@ -73,7 +73,7 @@ export default function ItineraryList({ itinerary: it, map = false }: { itinerar
           data-wide opens the page's column from lg */}
       {it.guide ? (
         <div data-wide="" className="contents">
-          <LevelMap guide={it.guide} />
+          <LevelMap guide={it.guide} party={it.party} />
           {confirmNote && <p className={PX.meta}>{confirmNote}</p>}
         </div>
       ) : map ? (

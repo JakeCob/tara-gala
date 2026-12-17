@@ -29,6 +29,7 @@ const ENV_KEYS: Record<keyof Flags, string> = {
   kaloyTidy: "NEXT_PUBLIC_KALOY_TIDY",
   tripTabs: "NEXT_PUBLIC_TRIP_TABS",
   chatAllCities: "NEXT_PUBLIC_CHAT_ALL_CITIES",
+  mapMotion: "NEXT_PUBLIC_MAP_MOTION",
 };
 
 // [raw, fallback, expected]. Keep identical to CASES in api/tests/test_flags.py.
@@ -71,7 +72,7 @@ afterEach(() => {
 
 test("defaults when unset", () => {
   clearFlagEnv();
-  assert.deepEqual(FLAG_DEFAULTS, { plannerLive: false, premadeItineraries: true, realMap: false, serviceWorker: true, overworldMap: true, planEditing: false, walletSplits: false, walletMultiPayer: false, walletActivity: false, chatbotLive: false, budgetLines: false, recapLinks: false, offlineExpenses: false, nextUp: false, aroundTab: false, ambaganTab: false, goingTo: false, kaloy: false, chatGameUi: false, chatAllCities: false, kaloyFab: false, kaloyFabHome: false, kaloyTidy: false, tripTabs: false });
+  assert.deepEqual(FLAG_DEFAULTS, { plannerLive: false, premadeItineraries: true, realMap: false, serviceWorker: true, overworldMap: true, planEditing: false, walletSplits: false, walletMultiPayer: false, walletActivity: false, chatbotLive: false, budgetLines: false, recapLinks: false, offlineExpenses: false, nextUp: false, aroundTab: false, ambaganTab: false, goingTo: false, kaloy: false, chatGameUi: false, chatAllCities: false, kaloyFab: false, kaloyFabHome: false, kaloyTidy: false, tripTabs: false, mapMotion: false });
   assert.deepEqual(readFlags(), FLAG_DEFAULTS);
 });
 
