@@ -24,6 +24,7 @@ export type Flags = {
   kaloyFab: boolean;
   kaloyFabHome: boolean;
   kaloyTidy: boolean;
+  tripTabs: boolean;
   chatAllCities: boolean;
 };
 
@@ -51,6 +52,7 @@ export const FLAG_DEFAULTS: Flags = {
   kaloyFab: false, // TG-75: the floating Ask Kaloy button at the trip page's bottom-right; needs kaloy and the chat's flags; web only
   kaloyFabHome: false, // TG-75: Ask Kaloy on the home page too: opens the last trip this phone opened, with the chat open; needs kaloyFab; web only
   kaloyTidy: false, // TG-75: Kaloy's greeting example names the plan's own city, and his replies read times as 10:30 PM; web only
+  tripTabs: false, // owner 2026-12-17: the trip page as four tabs (Map, Tickets, Money, Trip), its forms in sheets; web only
 };
 
 const TRUE_WORDS = ["1", "true", "yes", "on"];
@@ -92,6 +94,7 @@ export function readFlags(): Flags {
     kaloyFab: parseFlag(process.env.NEXT_PUBLIC_KALOY_FAB, FLAG_DEFAULTS.kaloyFab),
     kaloyFabHome: parseFlag(process.env.NEXT_PUBLIC_KALOY_FAB_HOME, FLAG_DEFAULTS.kaloyFabHome),
     kaloyTidy: parseFlag(process.env.NEXT_PUBLIC_KALOY_TIDY, FLAG_DEFAULTS.kaloyTidy),
+    tripTabs: parseFlag(process.env.NEXT_PUBLIC_TRIP_TABS, FLAG_DEFAULTS.tripTabs),
     chatAllCities: parseFlag(process.env.NEXT_PUBLIC_CHAT_ALL_CITIES, FLAG_DEFAULTS.chatAllCities),
   };
 }

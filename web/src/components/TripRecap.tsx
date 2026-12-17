@@ -24,11 +24,13 @@ const SPENDING: [RecapSpending, string, string][] = [
 
 type Part = keyof RecapChoice;
 
-export default function TripRecap({ trip, busy, online, apply }: {
+export default function TripRecap({ trip, busy, online, apply, bare }: {
   trip: Trip;
   busy: boolean;
   online: boolean;
   apply: (action: string, op: () => Promise<TripResult>) => Promise<TripResult>;
+  /** Trip tabs: inside its sheet, which has the title and the frame */
+  bare?: boolean;
 }) {
   const slug = trip.share_slug;
   const saved = trip.recap ?? RECAP_OFF;
@@ -95,9 +97,8 @@ export default function TripRecap({ trip, busy, online, apply }: {
     if (outcome === "manual") setShared({ text: "Copy this link and send it to whoever you like.", url });
   }
 
-  return (
-    <PixelBox as="section" aria-labelledby="recap-title" className="flex min-w-0 flex-col gap-3 p-4">
-      <SectionTitle id="recap-title">Trip recap</SectionTitle>
+  const body = (
+    <>
       {on ? (
         <div className="flex flex-col gap-1 text-sm">
           <p className="font-semibold">The recap link is on.</p>
@@ -160,6 +161,13 @@ export default function TripRecap({ trip, busy, online, apply }: {
       <PixelButton variant="secondary" className="self-start inline-flex items-center px-4 text-sm" aria-disabled={!online || held} onClick={on ? onTurnOff : onTurnOn}>
         {on ? "Turn off the recap link" : "Turn on the recap link"}
       </PixelButton>
+    </>
+  );
+  if (bare) return <div className="flex min-w-0 flex-col gap-3">{body}</div>; // Trip tabs: its sheet has the title and the frame
+  return (
+    <PixelBox as="section" aria-labelledby="recap-title" className="flex min-w-0 flex-col gap-3 p-4">
+      <SectionTitle id="recap-title">Trip recap</SectionTitle>
+      {body}
     </PixelBox>
   );
 }

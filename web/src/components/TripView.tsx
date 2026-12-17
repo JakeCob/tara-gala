@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { PX, PixelBox, PixelButton, PixelCardLink, PixelLink, SectionTitle, cx } from "@/components/pixel";
 import { fetchPremade, fetchSpots, manilaToday, type PremadeSummary } from "@/lib/api";
@@ -26,6 +26,9 @@ import type { ChatAsk, ChatTools, PlanEditor, SaveOutcome } from "./PlanEditor";
 import { HotelProof, PayoutQrs, SharedTickets } from "./TripFiles";
 import TripPeople from "./TripPeople";
 import TripRecap from "./TripRecap";
+import { InSheet, Sheet } from "./Sheet";
+import { TabPanel, TripTabs } from "./TripTabs";
+import { TAB_EVENT, type TripTab, firstTab, tabFromHash } from "@/lib/tripTabs";
 import { fetchItinerary, savedItinerary } from "@/lib/api";
 import { fitPhoto } from "@/lib/shrink";
 import { failureMessage, knownWalletsRaw, parseKnownWallets, rememberWallet, walletApi } from "@/lib/wallet";
@@ -318,6 +321,41 @@ export default function TripView({ slug }: { slug: string }) {
     if (has !== null && noteChecklist(slug, has)) console.info("[tg-trip] checklist noted has=%s", has ? "yes" : "no");
   }, [slug, loaded, planSlug, shown]);
 
+  // Trip tabs (owner 2026-12-17, spec UX-tabs-motion part A): Map | Tickets | Money | Trip, the tab in the hash
+  const tabs = flags.tripTabs;
+  const [tab, setTab] = useState<TripTab>("map");
+  const tabSet = useRef(false);
+  const showTab = useCallback((next: TripTab, from: string) => {
+    setTab(next);
+    if (window.location.hash !== `#${next}`) history.replaceState(history.state, "", `#${next}`);
+    console.info("[tg-trip] tab=%s from=%s", next, from);
+  }, []);
+  const hasPlan = load.state === "ready" ? !!load.trip.itinerary_slug : null;
+  useEffect(() => {
+    if (!tabs || hasPlan === null || tabSet.current) return;
+    tabSet.current = true; // once: a plan added later doesn't move anyone off the tab they're on
+    showTab(firstTab(window.location.hash, hasPlan), "open");
+  }, [tabs, hasPlan, showTab]);
+  // A link to a section (BudgetPanel's #money-title) or Next up's Add the hotel: its tab, then the section
+  useEffect(() => {
+    if (!tabs) return;
+    const go = (hash: string, from: string) => {
+      const at = tabFromHash(hash);
+      if (!at) return;
+      showTab(at.tab, from);
+      const section = at.section;
+      if (section) requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(section)?.scrollIntoView({ block: "start" })));
+    };
+    const onHash = () => go(window.location.hash, "hash");
+    const onShow = (e: Event) => go(`#${(e as CustomEvent<string>).detail}`, "jump");
+    window.addEventListener("hashchange", onHash);
+    window.addEventListener(TAB_EVENT, onShow);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+      window.removeEventListener(TAB_EVENT, onShow);
+    };
+  }, [tabs, showTab]);
+
   if (load.state === "loading") return <p className="text-sm text-muted">Opening the trip...</p>;
   if (load.state === "error") {
     return (
@@ -457,6 +495,7 @@ export default function TripView({ slug }: { slug: string }) {
   const up = flags.nextUp ? nextUp({ today: clock.today, now: clock.now, trip, guide: slot, city }) : null;
   const jumpTo = (j: NextUpJump) => {
     console.info("[tg-trip] next-up jump to=%s", j.key ? "level" : j.menu ?? "world");
+    if (tabs) showTab("map", "jump");
     setJump((prev) => ({ ...j, n: (prev?.n ?? 0) + 1 }));
   };
   // review M2: the newer plan didn't come, or came back older; e2e W-4: or the answer to a save was lost and still is
@@ -552,14 +591,7 @@ export default function TripView({ slug }: { slug: string }) {
       </>
     ),
   } : undefined;
-  return (
-    <div className="flex flex-col gap-6">
-    {up && <NextUpCard up={up} onJump={jumpTo} />}
-    <div className="flex flex-col gap-6 md:grid md:grid-cols-2 md:items-start">
-      <TripHeader trip={trip} busy={busy} write={write} />
-      <TripPeople trip={trip} plan={slot} busy={busy} apply={apply} fold={up?.state === "during" || undefined} />
-    </div>
-    {slot === "frame" && (
+  const mapLoading = slot === "frame" && (
       <section data-map-loading aria-label="Trip progress" aria-busy="true" className="flex flex-col gap-3">
         <SectionTitle>Trip progress</SectionTitle>
         <div className="grid min-h-[70vh]">
@@ -568,8 +600,8 @@ export default function TripView({ slug }: { slug: string }) {
           </PixelBox>
         </div>
       </section>
-    )}
-    {theGuide && (
+    );
+  const progress = theGuide && (
       <section aria-labelledby="progress-title" className="flex flex-col gap-3">
         <SectionTitle id="progress-title">Trip progress</SectionTitle>
         <p className="text-sm text-muted md:max-w-prose">{editing && editor ? EDIT_INTRO : VIEW_INTRO}</p>
@@ -616,7 +648,79 @@ export default function TripView({ slug }: { slug: string }) {
           jump={flags.nextUp ? jump : undefined}
         />
       </section>
-    )}
+    );
+  const noticeBox = (
+    <div aria-live="polite">
+      {notice &&
+        (notice.error ? (
+          <PixelBox as="p" tone="alertText" className="p-4 text-sm">
+            {notice.text}
+          </PixelBox>
+        ) : (
+          <p className="text-sm">{notice.text}</p>
+        ))}
+    </div>
+  );
+  const deleteTrip = (
+    <DeleteTrip
+      trip={trip}
+      onDeleted={() => {
+        forgetTrip(slug);
+        router.push("/trip");
+      }}
+    />
+  );
+  return (
+    <div className="flex flex-col gap-6">
+    {tabs ? (
+      <>
+        <TripTabs tab={tab} onPick={(t) => showTab(t, "tap")} />
+        {noticeBox}
+        <TabPanel id="map" tab={tab}>
+          {up && <NextUpCard up={up} onJump={jumpTo} />}
+          {!trip.itinerary_slug && (
+            <PixelBox className="flex flex-col gap-3 p-4">
+              <p className="text-sm text-muted">No plan yet. Add one on the Trip tab.</p>
+              <PixelButton variant="primary" className="self-start px-4 text-sm" onClick={() => showTab("trip", "tap")}>
+                Go to the Trip tab
+              </PixelButton>
+            </PixelBox>
+          )}
+          {mapLoading}
+          {progress}
+        </TabPanel>
+        <TabPanel id="tickets" tab={tab}>
+          <SharedTickets trip={trip} busy={busy} write={write} onFail={onFail} />
+          <PayoutQrs trip={trip} busy={busy} write={write} onFail={onFail} />
+        </TabPanel>
+        <TabPanel id="money" tab={tab}>
+          <WalletSection trip={trip} busy={busy} write={write} setNotice={setNotice}
+            spent={flags.budgetLines && spend !== "loading" && spend?.ok ? cardLine(spend.budget) : null} />
+        </TabPanel>
+        <TabPanel id="trip" tab={tab}>
+          <div className="flex flex-col gap-6 md:grid md:grid-cols-2 md:items-start">
+            <TripHeader trip={trip} busy={busy} write={write} />
+            <TripPeople trip={trip} plan={slot} busy={busy} apply={apply} fold={up?.state === "during" || undefined} />
+          </div>
+          <div className="flex flex-col gap-5 md:grid md:grid-cols-2 md:items-start md:gap-6">
+            <PlanSection trip={trip} busy={busy || planWriting} write={write} />
+            <HotelSection trip={trip} busy={busy} write={write} onFail={onFail} />
+          </div>
+          {flags.recapLinks && <RecapCard on={!!trip.recap?.slug}>
+            <TripRecap trip={trip} busy={busy} online={online} apply={apply} bare />
+          </RecapCard>}
+          {deleteTrip}
+        </TabPanel>
+      </>
+    ) : (
+    <>
+    {up && <NextUpCard up={up} onJump={jumpTo} />}
+    <div className="flex flex-col gap-6 md:grid md:grid-cols-2 md:items-start">
+      <TripHeader trip={trip} busy={busy} write={write} />
+      <TripPeople trip={trip} plan={slot} busy={busy} apply={apply} fold={up?.state === "during" || undefined} />
+    </div>
+    {mapLoading}
+    {progress}
     <div className="flex flex-col gap-5 md:grid md:grid-cols-2 md:items-start md:gap-6">
       <div className="flex flex-col gap-5">
         <PlanSection trip={trip} busy={busy || planWriting} write={write} />
@@ -627,31 +731,19 @@ export default function TripView({ slug }: { slug: string }) {
       </div>
       <div className="flex flex-col gap-5">
         <HotelSection trip={trip} busy={busy} write={write} onFail={onFail} />
-        <div aria-live="polite">
-          {notice &&
-            (notice.error ? (
-              <PixelBox as="p" tone="alertText" className="p-4 text-sm">
-                {notice.text}
-              </PixelBox>
-            ) : (
-              <p className="text-sm">{notice.text}</p>
-            ))}
-        </div>
+        {noticeBox}
         {/* TG-64: after Where we're staying on a phone (ux.md §2); in the right column on desktop, so it stays last before Delete */}
         {flags.recapLinks && <TripRecap trip={trip} busy={busy} online={online} apply={apply} />}
-        <DeleteTrip
-          trip={trip}
-          onDeleted={() => {
-            forgetTrip(slug);
-            router.push("/trip");
-          }}
-        />
+        {deleteTrip}
       </div>
     </div>
+    </>
+    )}
     {chatting && chatTools && (
       <PlanChat editor={{ can: editable, online, status: barStatus }} chat={chatTools} ask={chatting.ask} onClose={() => setChatting(null)}
         onNeedLink={(need) => {
           setChatting(null);
+          if (tabs) showTab("map", "jump");
           setLinkAsk((a) => ({ need, n: (a?.n ?? 0) + 1 })); // the map opens the find step once it's drawn
         }} />
     )}
@@ -659,6 +751,25 @@ export default function TripView({ slug }: { slug: string }) {
     {fab && <div aria-hidden="true" className="h-20" />}
     {flags.nextUp && <NextUpLog today={clock.today} line={nextUpLog(clock.today, trip, up)} ready={slot !== "frame"} />}
     </div>
+  );
+}
+
+/** Trip tabs: the recap's choices are a form, so they open in a sheet; the card says whether the link is on */
+function RecapCard({ on, children }: { on: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <PixelBox as="section" aria-labelledby="recap-card-title" className="flex min-w-0 flex-col gap-3 p-4">
+      <SectionTitle id="recap-card-title">Trip recap</SectionTitle>
+      <p className="text-sm">{on ? "The recap link is on. Anyone with it sees the map and what you picked." : "A read-only page of the trip to share with anyone, with only what you pick."}</p>
+      <PixelButton variant="secondary" className="self-start px-4 text-sm" onClick={() => setOpen(true)}>
+        {on ? "Share or change the recap" : "Set up the recap"}
+      </PixelButton>
+      {open && (
+        <Sheet name="recap" label="Trip recap" onClose={() => setOpen(false)}>
+          {children}
+        </Sheet>
+      )}
+    </PixelBox>
   );
 }
 
@@ -724,11 +835,12 @@ function TripHeader({ trip, busy, write }: { trip: Trip; busy: boolean; write: W
           Share the trip
         </PixelButton>
         <PixelButton variant="secondary" className="px-4 text-sm" onClick={openEditor} aria-expanded={editing}>
-          {editing ? "Close" : "Edit name and dates"}
+          {editing && !flags.tripTabs ? "Close" : "Edit name and dates"}
         </PixelButton>
       </div>
       {shared && <p role="status" className="text-sm">{shared}</p>}
       {editing && (
+        <InSheet on={flags.tripTabs} name="trip-details" label="Edit name and dates" onClose={() => setEditing(false)}>
         <form onSubmit={onSave} noValidate className="flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-semibold">Trip name</span>
@@ -749,12 +861,15 @@ function TripHeader({ trip, busy, write }: { trip: Trip; busy: boolean; write: W
             Save
           </PixelButton>
         </form>
+        </InSheet>
       )}
     </PixelBox>
   );
 }
 
 function PlanSection({ trip, busy, write }: { trip: Trip; busy: boolean; write: Write }) {
+  const tabs = flags.tripTabs;
+  const [sheet, setSheet] = useState<"add" | "change" | null>(null); // trip tabs: which of the plan's sheets is open
   const [premade, setPremade] = useState<PremadeSummary[]>([]);
   const [link, setLink] = useState("");
   const [problem, setProblem] = useState("");
@@ -770,8 +885,13 @@ function PlanSection({ trip, busy, write }: { trip: Trip; busy: boolean; write: 
 
   async function attach(share: string) {
     setProblem("");
-    if (await write("itinerary-attach", () => tripApi.attachItinerary(trip.share_slug, share), "Plan added to the trip.")) setLink("");
+    if (await write("itinerary-attach", () => tripApi.attachItinerary(trip.share_slug, share), "Plan added to the trip.")) {
+      setLink("");
+      setSheet(null);
+    }
   }
+
+  const detach = () => write("itinerary-detach", () => tripApi.detachItinerary(trip.share_slug), "Plan taken off the trip. It still has its own link.");
 
   function onPaste(e: React.FormEvent) {
     e.preventDefault();
@@ -779,6 +899,35 @@ function PlanSection({ trip, busy, write }: { trip: Trip; busy: boolean; write: 
     if (!share) return setProblem("Paste the plan's link, like tara-gala-ph.vercel.app/i/…");
     void attach(share);
   }
+
+  const addPlan = (
+    <>
+      {premade.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {premade.map((p) => (
+            <li key={p.share_slug}>
+              <PixelButton variant="secondary" className="w-full px-4 text-left text-sm" disabled={busy} onClick={() => attach(p.share_slug)}>
+                {p.vibe ? `Use the ${p.vibe} trip` : `Use a ${p.day_count}-day trip`} ({p.stop_count} stops)
+              </PixelButton>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={onPaste} noValidate className="flex items-end gap-2">
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+          <span className="font-semibold">Plan link</span>
+          <input className={cx(PX.input, "w-full")} value={link} inputMode="url" autoComplete="off" onChange={(e) => setLink(e.target.value)} />
+        </label>
+        <PixelButton type="submit" variant="primary" className="px-4 text-sm" disabled={busy}>
+          Add
+        </PixelButton>
+      </form>
+      {problem && <Problem text={problem} />}
+      <PixelLink variant="secondary" href="/plan" className="inline-flex items-center self-start px-4 text-sm">
+        Plan a trip
+      </PixelLink>
+    </>
+  );
 
   return (
     <section aria-labelledby="plan-title" className="flex flex-col gap-3">
@@ -793,37 +942,31 @@ function PlanSection({ trip, busy, write }: { trip: Trip; busy: boolean; write: 
             <span aria-hidden="true">→</span>
           </PixelCardLink>
           <PixelButton variant="secondary" className="self-start px-4 text-sm" disabled={busy}
-            onClick={() => write("itinerary-detach", () => tripApi.detachItinerary(trip.share_slug), "Plan taken off the trip. It still has its own link.")}>
+            onClick={tabs ? () => setSheet("change") : detach}>
             Use a different plan
           </PixelButton>
+          {tabs && sheet === "change" && (
+            <Sheet name="plan-change" label="Use a different plan" onClose={() => setSheet(null)}>
+              <p className="text-sm">Take this plan off the trip? It keeps its own link, so you can add it back. Then pick or paste another plan.</p>
+              <PixelButton variant="primary" className="self-start px-4 text-sm" disabled={busy} onClick={() => void detach().then((ok) => ok && setSheet("add"))}>
+                Take it off
+              </PixelButton>
+            </Sheet>
+          )}
         </>
       ) : (
         <PixelBox className="flex flex-col gap-3 p-4">
           <p className="text-sm text-muted">No plan yet. Pick a ready-made trip, paste a plan&apos;s link, or plan one.</p>
-          {premade.length > 0 && (
-            <ul className="flex flex-col gap-2">
-              {premade.map((p) => (
-                <li key={p.share_slug}>
-                  <PixelButton variant="secondary" className="w-full px-4 text-left text-sm" disabled={busy} onClick={() => attach(p.share_slug)}>
-                    {p.vibe ? `Use the ${p.vibe} trip` : `Use a ${p.day_count}-day trip`} ({p.stop_count} stops)
-                  </PixelButton>
-                </li>
-              ))}
-            </ul>
-          )}
-          <form onSubmit={onPaste} noValidate className="flex items-end gap-2">
-            <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-              <span className="font-semibold">Plan link</span>
-              <input className={cx(PX.input, "w-full")} value={link} inputMode="url" autoComplete="off" onChange={(e) => setLink(e.target.value)} />
-            </label>
-            <PixelButton type="submit" variant="primary" className="px-4 text-sm" disabled={busy}>
-              Add
+          {tabs ? (
+            <PixelButton variant="primary" className="self-start px-4 text-sm" onClick={() => setSheet("add")}>
+              Add a plan
             </PixelButton>
-          </form>
-          {problem && <Problem text={problem} />}
-          <PixelLink variant="secondary" href="/plan" className="inline-flex items-center self-start px-4 text-sm">
-            Plan a trip
-          </PixelLink>
+          ) : addPlan}
+          {tabs && sheet === "add" && (
+            <Sheet name="plan" label="Add a plan" onClose={() => setSheet(null)}>
+              {addPlan}
+            </Sheet>
+          )}
         </PixelBox>
       )}
     </section>
@@ -841,6 +984,9 @@ function WalletSection({ trip, busy, write, setNotice, spent }: {
   const [link, setLink] = useState("");
   const [problem, setProblem] = useState("");
   const [starting, setStarting] = useState(false);
+  const tabs = flags.tripTabs;
+  const [sheet, setSheet] = useState<"add" | "change" | null>(null); // trip tabs: which of the wallet's sheets is open
+  const detach = () => write("wallet-detach", () => tripApi.detachWallet(trip.share_slug), "Wallet taken off the trip. It still has its own link.");
 
   async function onStart(e: React.FormEvent) {
     e.preventDefault();
@@ -853,7 +999,7 @@ function WalletSection({ trip, busy, write, setNotice, spent }: {
     setStarting(false);
     if (!w.ok) return setNotice({ text: failureMessage(w), error: true });
     rememberWallet({ slug: w.wallet.share_slug, name: w.wallet.name, me: w.wallet.members[0].id });
-    await write("wallet-attach", () => tripApi.attachWallet(trip.share_slug, w.wallet.share_slug), "Wallet started for this trip.");
+    if (await write("wallet-attach", () => tripApi.attachWallet(trip.share_slug, w.wallet.share_slug), "Wallet started for this trip.")) setSheet(null);
   }
 
   function onPaste(e: React.FormEvent) {
@@ -861,8 +1007,44 @@ function WalletSection({ trip, busy, write, setNotice, spent }: {
     const share = slugFromLink(link, "wallet");
     if (!share) return setProblem("Paste the wallet's link, like tara-gala-ph.vercel.app/w/…");
     setProblem("");
-    void write("wallet-attach", () => tripApi.attachWallet(trip.share_slug, share), "Wallet added to the trip.");
+    void write("wallet-attach", () => tripApi.attachWallet(trip.share_slug, share), "Wallet added to the trip.").then((ok) => ok && setSheet(null));
   }
+
+  const addWallet = (
+    <>
+      <form onSubmit={onStart} noValidate className="flex items-end gap-2">
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+          <span className="font-semibold">Your name</span>
+          <input className={cx(PX.input, "w-full")} value={me} maxLength={30} autoComplete="given-name" onChange={(e) => setMe(e.target.value)} />
+        </label>
+        <PixelButton type="submit" variant="primary" className="px-4 text-sm" disabled={busy || starting}>
+          {starting ? "Starting..." : "Start"}
+        </PixelButton>
+      </form>
+      {mine.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {mine.map((w) => (
+            <li key={w.slug}>
+              <PixelButton variant="secondary" className="w-full px-4 text-left text-sm" disabled={busy}
+                onClick={() => write("wallet-attach", () => tripApi.attachWallet(trip.share_slug, w.slug), "Wallet added to the trip.").then((ok) => ok && setSheet(null))}>
+                Use “{w.name}”
+              </PixelButton>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={onPaste} noValidate className="flex items-end gap-2">
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+          <span className="font-semibold">Wallet link</span>
+          <input className={cx(PX.input, "w-full")} value={link} inputMode="url" autoComplete="off" onChange={(e) => setLink(e.target.value)} />
+        </label>
+        <PixelButton type="submit" variant="secondary" className="px-4 text-sm" disabled={busy}>
+          Add
+        </PixelButton>
+      </form>
+      {problem && <Problem text={problem} />}
+    </>
+  );
 
   return (
     <section aria-labelledby="money-title" className="flex flex-col gap-3">
@@ -878,44 +1060,31 @@ function WalletSection({ trip, busy, write, setNotice, spent }: {
             <span aria-hidden="true">→</span>
           </PixelCardLink>
           <PixelButton variant="secondary" className="self-start px-4 text-sm" disabled={busy}
-            onClick={() => write("wallet-detach", () => tripApi.detachWallet(trip.share_slug), "Wallet taken off the trip. It still has its own link.")}>
+            onClick={tabs ? () => setSheet("change") : detach}>
             Use a different wallet
           </PixelButton>
+          {tabs && sheet === "change" && (
+            <Sheet name="wallet-change" label="Use a different wallet" onClose={() => setSheet(null)}>
+              <p className="text-sm">Take this wallet off the trip? It keeps its own link and everything in it. Then start or add another one.</p>
+              <PixelButton variant="primary" className="self-start px-4 text-sm" disabled={busy} onClick={() => void detach().then((ok) => ok && setSheet("add"))}>
+                Take it off
+              </PixelButton>
+            </Sheet>
+          )}
         </>
       ) : (
         <PixelBox className="flex flex-col gap-3 p-4">
           <p className="text-sm text-muted">No wallet yet. Start one for this trip, or add one you already use.</p>
-          <form onSubmit={onStart} noValidate className="flex items-end gap-2">
-            <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-              <span className="font-semibold">Your name</span>
-              <input className={cx(PX.input, "w-full")} value={me} maxLength={30} autoComplete="given-name" onChange={(e) => setMe(e.target.value)} />
-            </label>
-            <PixelButton type="submit" variant="primary" className="px-4 text-sm" disabled={busy || starting}>
-              {starting ? "Starting..." : "Start"}
+          {tabs ? (
+            <PixelButton variant="primary" className="self-start px-4 text-sm" onClick={() => setSheet("add")}>
+              Add a wallet
             </PixelButton>
-          </form>
-          {mine.length > 0 && (
-            <ul className="flex flex-col gap-2">
-              {mine.map((w) => (
-                <li key={w.slug}>
-                  <PixelButton variant="secondary" className="w-full px-4 text-left text-sm" disabled={busy}
-                    onClick={() => write("wallet-attach", () => tripApi.attachWallet(trip.share_slug, w.slug), "Wallet added to the trip.")}>
-                    Use “{w.name}”
-                  </PixelButton>
-                </li>
-              ))}
-            </ul>
+          ) : addWallet}
+          {tabs && sheet === "add" && (
+            <Sheet name="wallet" label="Add a wallet" onClose={() => setSheet(null)}>
+              {addWallet}
+            </Sheet>
           )}
-          <form onSubmit={onPaste} noValidate className="flex items-end gap-2">
-            <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-              <span className="font-semibold">Wallet link</span>
-              <input className={cx(PX.input, "w-full")} value={link} inputMode="url" autoComplete="off" onChange={(e) => setLink(e.target.value)} />
-            </label>
-            <PixelButton type="submit" variant="secondary" className="px-4 text-sm" disabled={busy}>
-              Add
-            </PixelButton>
-          </form>
-          {problem && <Problem text={problem} />}
         </PixelBox>
       )}
     </section>
@@ -928,7 +1097,7 @@ function HotelSection({ trip, busy, write, onFail }: { trip: Trip; busy: boolean
   return (
     <section aria-labelledby="hotel-title" className="flex flex-col gap-3">
       <SectionTitle id="hotel-title" tabIndex={flags.nextUp ? -1 : undefined}>Where we&apos;re staying</SectionTitle>
-      {hotel && !editing ? (
+      {hotel && (!editing || flags.tripTabs) ? (
         <PixelBox className="flex flex-col gap-2 p-4">
           <p className="break-words font-bold">{hotel.name}</p>
           {hotel.address && <p className="break-words text-sm">{hotel.address}</p>}
@@ -950,6 +1119,13 @@ function HotelSection({ trip, busy, write, onFail }: { trip: Trip; busy: boolean
           </div>
           <HotelProof trip={trip} busy={busy} write={write} onFail={onFail} />
         </PixelBox>
+      ) : flags.tripTabs ? (
+        <PixelBox className="flex flex-col gap-3 p-4">
+          <p className="text-sm text-muted">No hotel yet. Add it so everyone has the address and times.</p>
+          <PixelButton variant="primary" className="self-start px-4 text-sm" onClick={() => setEditing(true)}>
+            Add the hotel
+          </PixelButton>
+        </PixelBox>
       ) : (
         <HotelForm
           key={hotel ? "edit" : "new"}
@@ -959,6 +1135,18 @@ function HotelSection({ trip, busy, write, onFail }: { trip: Trip; busy: boolean
           onRemove={hotel ? () => write("hotel-remove", () => tripApi.removeHotel(trip.share_slug), "Hotel removed.").then((ok) => ok && setEditing(false)) : undefined}
           onSave={(h) => write("hotel-set", () => tripApi.setHotel(trip.share_slug, h), "Hotel saved.").then((ok) => ok && setEditing(false))}
         />
+      )}
+      {flags.tripTabs && editing && (
+        <Sheet name="hotel" label="Where we're staying" onClose={() => setEditing(false)}>
+          <HotelForm
+            key={hotel ? "edit" : "new"}
+            hotel={hotel ?? NO_HOTEL}
+            busy={busy}
+            onCancel={() => setEditing(false)}
+            onRemove={hotel ? () => write("hotel-remove", () => tripApi.removeHotel(trip.share_slug), "Hotel removed.").then((ok) => ok && setEditing(false)) : undefined}
+            onSave={(h) => write("hotel-set", () => tripApi.setHotel(trip.share_slug, h), "Hotel saved.").then((ok) => ok && setEditing(false))}
+          />
+        </Sheet>
       )}
     </section>
   );
@@ -1031,6 +1219,7 @@ function HotelForm({ hotel, busy, onSave, onCancel, onRemove }: {
 }
 
 function DeleteTrip({ trip, onDeleted }: { trip: Trip; onDeleted: () => void }) {
+  const [open, setOpen] = useState(false); // trip tabs: the sheet
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -1046,19 +1235,36 @@ function DeleteTrip({ trip, onDeleted }: { trip: Trip; onDeleted: () => void }) 
     onDeleted();
   }
 
+  const form = (
+    <form onSubmit={onDelete} noValidate className={cx("flex flex-col gap-3 text-sm", !flags.tripTabs && "mt-3")}>
+      <p className="text-muted">
+        This deletes the trip, its hotel, its list of people and their photos, its own copy of the plan and the places your group added, and its shared tickets and QRs from the server, not from phones that already saved the trip. The shared plan and the wallet keep their own links. Type <span className="font-semibold text-foreground">{trip.name}</span> to confirm.
+      </p>
+      <input className={PX.input} value={typed} autoComplete="off" aria-label="Trip name, to confirm" onChange={(e) => setTyped(e.target.value)} />
+      {problem && <Problem text={problem} />}
+      <PixelButton type="submit" variant="secondary" className="self-start px-4" disabled={busy}>
+        {busy ? "Deleting..." : "Delete the trip"}
+      </PixelButton>
+    </form>
+  );
+  if (flags.tripTabs) {
+    return (
+      <>
+        <PixelButton variant="secondary" className="self-start px-4 text-sm" onClick={() => setOpen(true)}>
+          Delete this trip
+        </PixelButton>
+        {open && (
+          <Sheet name="delete" label="Delete this trip" onClose={() => setOpen(false)}>
+            {form}
+          </Sheet>
+        )}
+      </>
+    );
+  }
   return (
     <details className="text-sm">
       <summary className="cursor-pointer font-semibold">Delete this trip</summary>
-      <form onSubmit={onDelete} noValidate className="mt-3 flex flex-col gap-3">
-        <p className="text-muted">
-          This deletes the trip, its hotel, its list of people and their photos, its own copy of the plan and the places your group added, and its shared tickets and QRs from the server, not from phones that already saved the trip. The shared plan and the wallet keep their own links. Type <span className="font-semibold text-foreground">{trip.name}</span> to confirm.
-        </p>
-        <input className={PX.input} value={typed} autoComplete="off" aria-label="Trip name, to confirm" onChange={(e) => setTyped(e.target.value)} />
-        {problem && <Problem text={problem} />}
-        <PixelButton type="submit" variant="secondary" className="self-start px-4" disabled={busy}>
-          {busy ? "Deleting..." : "Delete the trip"}
-        </PixelButton>
-      </form>
+      {form}
     </details>
   );
 }

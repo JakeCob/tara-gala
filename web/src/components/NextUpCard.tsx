@@ -1,5 +1,7 @@
 "use client";
 
+import { flags } from "@/lib/flags";
+import { revealSection } from "@/lib/tripTabs";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { PX, PixelBox, PixelButton, PixelLink, SectionTitle, cx } from "@/components/pixel";
 import { formatTime, manilaNow, manilaToday } from "@/lib/api";
@@ -196,9 +198,15 @@ function HotelBody({ hotel }: { hotel: HotelPart }) {
   const opener = useRef<HTMLButtonElement | null>(null);
   const [driver, setDriver] = useState(0); // taps on Show the driver
   const toHotel = () => {
-    const title = document.getElementById("hotel-title");
-    title?.scrollIntoView({ block: "start", behavior: smooth() });
-    title?.focus({ preventScroll: true });
+    const go = () => {
+      const title = document.getElementById("hotel-title");
+      title?.scrollIntoView({ block: "start", behavior: smooth() });
+      title?.focus({ preventScroll: true });
+    };
+    // Trip tabs: the hotel is on the Trip tab, hidden until it shows, so switch first and go once it has drawn
+    if (flags.tripTabs) revealSection("hotel-title");
+    if (flags.tripTabs) requestAnimationFrame(() => requestAnimationFrame(go));
+    else go();
   };
   return (
     <>
