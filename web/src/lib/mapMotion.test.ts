@@ -157,3 +157,8 @@ test("MM8 Q11 the CSS: transform and opacity only, and every class stops under r
   for (const c of classes) assert.ok(reduce.includes(`.${c}`), `${c} stops under reduce motion`);
   assert.match(reduce, /animation:\s*none/);
 });
+
+test("MM9 the trip page's map gets the plan's party, from the plan on screen", () => {
+  const view = readFileSync(new URL("../components/TripView.tsx", import.meta.url), "utf8");
+  assert.match(view, /<LevelMap\n\s+guide=\{theGuide\}\n\s+city=\{city\}\n\s+party=\{shown\?\.party\}/);
+});
