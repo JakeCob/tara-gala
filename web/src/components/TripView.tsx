@@ -6,7 +6,7 @@ import { PX, PixelBox, PixelButton, PixelCardLink, PixelLink, SectionTitle, cx }
 import { fetchPremade, fetchSpots, manilaToday, type PremadeSummary } from "@/lib/api";
 import { type NeedLink, chatRequest } from "@/lib/chat";
 import { flags } from "@/lib/flags";
-import { chatHere, cityOf } from "@/lib/itinerary";
+import { chatHere, cityOf, dateRange } from "@/lib/itinerary";
 import { type NextUpJump, nextUp, nextUpLog } from "@/lib/nextUp";
 import { type GuideIn, type SpotLite, focusAfter, toStored } from "@/lib/planEdit";
 import { type Done, type PlanVersion, type Said, barSaid, copyLine, justChanged, newerPlan, undoConfirm, undoLabel } from "@/lib/planLines";
@@ -17,6 +17,7 @@ import {
 } from "@/lib/trip";
 import { KaloyBeside } from "./Kaloy";
 import LevelMap from "./LevelMap";
+import OverworldMap from "./OverworldMap";
 import NextUpCard, { NextUpLog, useManilaClock } from "./NextUpCard";
 import { SaidText } from "./PlanBits";
 import PlanEditBar from "./PlanEditBar";
@@ -601,6 +602,29 @@ export default function TripView({ slug }: { slug: string }) {
         </div>
       </section>
     );
+  // A ready-made plan has no checklist, so no level map: the Map tab draws the plan page's map instead, and a plan that
+  // didn't open says so. Before this the tab was empty (owner's test, 2026-12-18)
+  const plain = tabs && slot === null && shown?.slug === trip.itinerary_slug ? shown?.plain : undefined;
+  const plainConfirm = plain?.outbound.trip?.confirm_note ?? plain?.return.trip?.confirm_note;
+  const plainMap = plain ? (
+    <section aria-labelledby="plain-map-title" className="flex flex-col gap-3">
+      <SectionTitle id="plain-map-title">The plan</SectionTitle>
+      {(plain.trip_date !== trip.start_date || plain.return_date !== trip.return_date) && (
+        <PixelBox className="p-4 text-sm">
+          This plan was made for {dateRange(plain.trip_date, plain.return_date)}. Your trip is {dateRange(trip.start_date, trip.return_date)}, so check that each bus runs on your dates.
+        </PixelBox>
+      )}
+      {plain.issues.length > 0 && <PixelBox className="p-4 text-sm"><p className="font-semibold">Some of this plan has changed since it was saved. Check the marked buses and stops before you go.</p></PixelBox>}
+      <p className="text-sm">Tap a stop or a ride for details.</p>
+      {plainConfirm && <p className={PX.meta}>{plainConfirm}</p>}
+      <div className="w-full md:max-w-md"><OverworldMap itinerary={plain} /></div>
+    </section>
+  ) : tabs && trip.itinerary_slug && slot === null ? (
+    <PixelBox className="flex flex-col gap-3 p-4">
+      <p className="text-sm">The plan didn&apos;t open. Check your signal, then try again.</p>
+      <PixelButton variant="primary" className="self-start px-4 text-sm" onClick={() => setReloads((n) => n + 1)}>Try again</PixelButton>
+    </PixelBox>
+  ) : null;
   const progress = theGuide && (
       <section aria-labelledby="progress-title" className="flex flex-col gap-3">
         <SectionTitle id="progress-title">Trip progress</SectionTitle>
@@ -688,6 +712,7 @@ export default function TripView({ slug }: { slug: string }) {
             </PixelBox>
           )}
           {mapLoading}
+          {plainMap}
           {progress}
         </TabPanel>
         <TabPanel id="tickets" tab={tab}>

@@ -129,8 +129,9 @@ test("MM7 the map's wiring: flag off draws today's chibi; on, the party line, th
   assert.match(map, /if \(!motion \|\| reducedMotion\(\)\) return;/, "the JS walk and slide check reduce motion first (Q11)");
   assert.match(map, /\.animate\(walkFrames\(/);
   assert.match(map, /\.animate\(slideFrames\(/);
-  assert.match(map, /className=\{cx\("absolute", motion && "tg-bus-in"\)\}/, "the bus drives in (Q7c)");
-  assert.match(map, /key=\{motion \? `bus-\$\{day\.day\}` : undefined\}/, "on each Day opened");
+  // Test 2026-12-18: "the bus doesn't drive up". It ran as the page opened, with the map far below the screen
+  assert.match(map, /new IntersectionObserver\(\(\[entry\]\) => \{\s*if \(entry\.isIntersecting\) bus\.current\?\.animate\(busFrames\(\)/, "the bus drives in when START is in view (Q7c)");
+  assert.match(map, /seen\.observe\(startSign\.current\);[\s\S]{0,80}\}, \[day\.day, motion\]\);/, "on each Day opened");
   assert.match(map, /className=\{cx\("pointer-events-none absolute", motion && sceneryMotion\(d\.name\)\)\}/, "scenery (Q7d)");
   const pl = map.slice(map.indexOf("function PartyLine"));
   assert.match(pl, /chibiLook\(look, "idle-1"\)[\s\S]*tg-frame-a/, "two idle frames take turns (Q7a)");
@@ -145,10 +146,12 @@ test("MM8 Q11 the CSS: transform and opacity only, and every class stops under r
   const css = read("src/app/globals.css");
   const block = css.slice(css.indexOf("/* Map motion"));
   assert.ok(block.length > 20, "a Map motion block in globals.css");
-  const classes = ["tg-frame-a", "tg-frame-b", "tg-bounce", "tg-bus-in", "tg-sway", "tg-wind", "tg-shimmer"];
+  const classes = ["tg-frame-a", "tg-frame-b", "tg-bounce", "tg-sway", "tg-wind", "tg-shimmer"];
   for (const c of classes) assert.match(block, new RegExp(`\\.${c}\\s*\\{`), c);
   const keyframes = [...block.matchAll(/@keyframes [\w-]+\s*\{([\s\S]*?)\}\s*\}/g)].map((m) => m[1]);
-  assert.ok(keyframes.length >= 6);
+  assert.ok(keyframes.length >= 5);
+  const lean = [...block.slice(block.indexOf("@keyframes tg-wind")).split("\n")[0].matchAll(/skewX\((-?\d+)deg\)/g)].map((m) => Number(m[1]));
+  assert.ok(Math.max(...lean) - Math.min(...lean) >= 10, "the pines lean enough to see (test 2026-12-18: \"trees don't move at all\")");
   for (const k of keyframes) {
     const props = [...k.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
     assert.ok(props.every((p) => p === "transform" || p === "opacity"), `only transform and opacity: ${props}`);
@@ -161,4 +164,11 @@ test("MM8 Q11 the CSS: transform and opacity only, and every class stops under r
 test("MM9 the trip page's map gets the plan's party, from the plan on screen", () => {
   const view = readFileSync(new URL("../components/TripView.tsx", import.meta.url), "utf8");
   assert.match(view, /<LevelMap\n\s+guide=\{theGuide\}\n\s+city=\{city\}\n\s+party=\{shown\?\.party\}/);
+});
+
+test("MM10 Q7c the bus's frames: in from the left, ending parked, slow enough to see after a scroll", () => {
+  const f = M.busFrames();
+  assert.match(String(f[0].transform), /^translateX\(-\d+px\)$/);
+  assert.deepEqual(f.at(-1), { transform: "translateX(0)", opacity: 1 });
+  assert.ok(M.BUS_MS >= 2000 && M.BUS_MS <= 3000);
 });

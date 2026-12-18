@@ -154,3 +154,12 @@ test("TT13 flag off: the stacked page and its inline forms are today's", () => {
   const sheet = read("src/components/Sheet.tsx");
   assert.match(sheet, /if \(!on\) return <>\{children\}<\/>;/);
 });
+
+test("TT14 the Map tab is never blank: a ready-made plan draws its own map, a plan that didn't open says so", () => {
+  const view = read("src/components/TripView.tsx");
+  assert.match(view, /\{mapLoading\}\s*\{plainMap\}\s*\{progress\}\s*<\/TabPanel>/);
+  assert.match(view, /<OverworldMap itinerary=\{plain\} \/>/);
+  assert.match(view, /plain\.trip_date !== trip\.start_date \|\| plain\.return_date !== trip\.return_date/, "the plan's own dates are named when the trip's differ");
+  assert.match(view, /plainConfirm && /, "the operator note stays");
+  assert.match(view, /The plan didn&apos;t open\./);
+});

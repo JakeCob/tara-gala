@@ -132,3 +132,11 @@ test("T67-W3 shownFrom keeps the answer's city; a missing one reads as Baguio", 
   assert.equal(cityOf(old), "Baguio", "an answer with no city (an older saved copy, or before S2) is Baguio");
   assert.equal(cityOf(shownFrom({ share_slug: SHARED, guide: g("shared"), city: "" } as Parameters<typeof shownFrom>[0])), "Baguio");
 });
+
+test("a whole plan with no guide is kept for the Map tab; a guide's plan or a miss isn't", () => {
+  const whole = { share_slug: "premade-chill", party: [{ type: "adult", name: null }], outbound: {}, return: {}, days: [] };
+  const read = (it: object) => shownFrom(it as Parameters<typeof shownFrom>[0]);
+  assert.equal(read(whole).plain, whole);
+  assert.equal("plain" in read({ ...whole, guide: g("x") }), false);
+  assert.equal("plain" in read({ share_slug: "premade-chill" }), false);
+});

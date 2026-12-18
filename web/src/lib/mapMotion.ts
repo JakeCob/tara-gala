@@ -91,6 +91,15 @@ export function walkMs(path: readonly Pt[]): number {
   return Math.min(WALK_MAX_MS, Math.max(WALK_MIN_MS, Math.round((pathLength(path) / 220) * 1000)));
 }
 
+/** Q7c: the bus drives up to START from off the map's left edge. It runs when START comes into view, not when the page
+ * opens: the map is far down the tab, so it had always parked before anyone saw it (owner's test, 2026-12-18). */
+export const BUS_MS = 2400;
+export const busFrames = () => [
+  { transform: "translateX(-200px)", opacity: 0 },
+  { opacity: 1, offset: 0.15 },
+  { transform: "translateX(0)", opacity: 1 },
+];
+
 /** Q7d: how a piece of scenery moves, as a globals.css class; null stays put. */
 export function sceneryMotion(name: SpriteName | string): "tg-sway" | "tg-wind" | "tg-shimmer" | null {
   if (name === "deco-carabao" || name === "deco-sampaguita") return "tg-sway";
