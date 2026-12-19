@@ -12,7 +12,7 @@ import {
   startWorld, worldHeight, worldTabs,
 } from "@/lib/levelMap";
 import { flags } from "@/lib/flags";
-import { type Cast, SLIDE_MS, partyCast, partyShift, reducedMotion, sceneryDelay, sceneryMotion, slideFrames, slideFrom, walkFrames, walkMs, walkPath } from "@/lib/mapMotion";
+import { BUS_MS, busFrames, partyCast, partyShift, reducedMotion, sceneryDelay, sceneryMotion, SLIDE_MS, slideFrames, slideFrom, type Cast, walkFrames, walkMs, walkPath } from "@/lib/mapMotion";
 import { KALOY_WORDS } from "@/lib/kaloy";
 import { lookFor } from "@/lib/party";
 import { chibiLook, spriteSrc } from "@/lib/sprites";
@@ -178,6 +178,17 @@ export default function LevelMap({ guide, marks, busy, problem, said, onOpenLeve
     const dir = slideFrom(prev, day.day);
     if (!dir || !screen.current) return;
     for (const child of Array.from(screen.current.children)) (child as HTMLElement).animate(slideFrames(dir), { duration: SLIDE_MS, easing: "ease-out" });
+  }, [day.day, motion]);
+  // Q7c: the bus drives up to START each time START scrolls into view, so someone is looking when it does
+  const startSign = useRef<HTMLSpanElement>(null);
+  const bus = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!motion || reducedMotion() || !startSign.current) return;
+    const seen = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) bus.current?.animate(busFrames(), { duration: BUS_MS, easing: "cubic-bezier(.2, .7, .3, 1)" });
+    });
+    seen.observe(startSign.current);
+    return () => seen.disconnect();
   }, [day.day, motion]);
   // The first marks can be a saved copy (TG-57): follow the group until someone picks a World, and leave an open dialog's World alone
   const tabPicked = useRef(false);
@@ -398,8 +409,8 @@ export default function LevelMap({ guide, marks, busy, problem, said, onOpenLeve
             <span className={cx(PX.h2, "text-screen-paper")}>Day {day.day}</span>
           </div>
           <div className={BAND} style={{ maxWidth: band }}>
-            <span key={motion ? `bus-${day.day}` : undefined} aria-hidden="true" className={cx("absolute", motion && "tg-bus-in")} style={{ left: `calc(${start.x}${u} + ${snake ? 116 : -100}px)`, top: start.y - 12 }}><Sprite name="vehicle-bus" scale={1} /></span>
-            <span className={cx("absolute -translate-x-1/2 -translate-y-1/2 pixel-frame bg-screen-paper px-2 py-0.5", PX.pressStart)} style={{ left: `${start.x}${u}`, top: start.y }}>
+            <span ref={bus} aria-hidden="true" className="absolute" style={{ left: `calc(${start.x}${u} + ${snake ? 116 : -100}px)`, top: start.y - 12 }}><Sprite name="vehicle-bus" scale={1} /></span>
+            <span ref={startSign} className={cx("absolute -translate-x-1/2 -translate-y-1/2 pixel-frame bg-screen-paper px-2 py-0.5", PX.pressStart)} style={{ left: `${start.x}${u}`, top: start.y }}>
               Start
             </span>
             {atStart && (

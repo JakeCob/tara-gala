@@ -99,25 +99,23 @@ input[type=date]:focus-within { outline: 3px solid var(--focus); outline-offset:
 [data-blink="off"] a:focus-visible [data-blinks] { opacity: 1; }
 
 /* Map motion (NEXT_PUBLIC_MAP_MOTION, owner 2026-12-17): the level map's loops. Transform and opacity only, short or
-   slow and small; under reduce motion none of it runs and the map is today's still one (spec Q7, Q11). The walk and
-   the Day slide are Web Animations in LevelMap, which check reduce motion themselves. */
+   slow and small; under reduce motion none of it runs and the map is today's still one (spec Q7, Q11). The walk, the
+   bus and the Day slide are Web Animations in LevelMap, which check reduce motion themselves. */
 /* Q7a: the party's two idle frames take turns, and it bounces a pixel unit */
 @keyframes tg-frame { 0%, 49.9% { opacity: 0 } 50%, 100% { opacity: 1 } }
 .tg-frame-a { opacity: 1; animation: tg-frame 0.9s infinite reverse; }
 .tg-frame-b { opacity: 0; animation: tg-frame 0.9s infinite; }
 @keyframes tg-bounce { 0%, 49.9% { transform: translateY(0) } 50%, 100% { transform: translateY(-3px) } }
 .tg-bounce { animation: tg-bounce 0.9s infinite; }
-/* Q7c: the bus drives into START when a Day opens */
-@keyframes tg-bus-in { 0% { transform: translateX(-180px); opacity: 0 } 25% { opacity: 1 } 100% { transform: translateX(0); opacity: 1 } }
-.tg-bus-in { animation: tg-bus-in 1.1s cubic-bezier(.2, .7, .3, 1) both; }
 /* Q7d: animals sway, pines move in the wind, the terraces' water shimmers; each starts at its own beat (sceneryDelay) */
-@keyframes tg-sway { 0%, 100% { transform: translateX(0) } 50% { transform: translateX(3px) } }
+@keyframes tg-sway { 0%, 100% { transform: translateX(0) } 50% { transform: translateX(8px) } }
 .tg-sway { animation: tg-sway 3.2s steps(4) infinite; }
-@keyframes tg-wind { 0%, 100% { transform: skewX(0deg) } 50% { transform: skewX(-4deg) } }
+/* 32px pines: the tops swing about 7px. At 4 degrees (2px) it was too small to see (owner's test, 2026-12-18) */
+@keyframes tg-wind { 0%, 100% { transform: skewX(5deg) } 50% { transform: skewX(-8deg) } }
 .tg-wind { transform-origin: 50% 100%; animation: tg-wind 2.8s ease-in-out infinite; }
 @keyframes tg-shimmer { 0%, 100% { opacity: 1 } 50% { opacity: .8 } }
 .tg-shimmer { animation: tg-shimmer 2.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .tg-frame-a, .tg-frame-b, .tg-bounce, .tg-bus-in, .tg-sway, .tg-wind, .tg-shimmer { animation: none; }
+  .tg-frame-a, .tg-frame-b, .tg-bounce, .tg-sway, .tg-wind, .tg-shimmer { animation: none; }
 }
 /* End map motion */

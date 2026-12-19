@@ -9,7 +9,7 @@ import type { PlanBase, PlanSaved, Trip } from "./trip.ts";
 /** The plan on screen: always from one ItineraryOut. seq is null for a shared plan, which has no versions.
  * TG-67: city only when the answer has one; read it with cityOf, which makes a missing one Baguio.
  * party only when the answer has one: the moving map's chibis (NEXT_PUBLIC_MAP_MOTION), LevelMap's party prop. */
-export type Shown = { slug: string; seq: number | null; guide: Guide | null; edited: boolean; city?: string; party?: Itinerary["party"] };
+export type Shown = { slug: string; seq: number | null; guide: Guide | null; edited: boolean; city?: string; party?: Itinerary["party"]; plain?: Itinerary };
 
 const VERSIONS_KEPT = 5; // as SessionOut.plan_edits lists them
 
@@ -17,7 +17,14 @@ const VERSIONS_KEPT = 5; // as SessionOut.plan_edits lists them
 export function shownFrom(it: { share_slug: string; seq?: number | null; guide?: Guide | null; edited?: boolean; city?: Itinerary["city"] | null; party?: Itinerary["party"] | null }): Shown {
   const shown: Shown = { slug: it.share_slug, seq: it.seq ?? null, guide: it.guide ?? null, edited: !!it.edited };
   const withCity = it.city ? { ...shown, city: it.city } : shown;
-  return it.party?.length ? { ...withCity, party: it.party } : withCity;
+  const withParty = it.party?.length ? { ...withCity, party: it.party } : withCity;
+  // A ready-made plan has no guide: the Map tab draws the plan itself (owner's test, 2026-12-18: "the map is just blank")
+  return !it.guide && isWhole(it) ? { ...withParty, plain: it } : withParty;
+}
+
+/** The whole plan, as the API sends it, not just the few fields a miss is built from. */
+function isWhole(it: object): it is Itinerary {
+  return "outbound" in it && "return" in it && "days" in it && "party" in it;
 }
 
 /** The base for the next change: always the plan on screen, so a change is never sent against a plan nobody saw (M1). */
